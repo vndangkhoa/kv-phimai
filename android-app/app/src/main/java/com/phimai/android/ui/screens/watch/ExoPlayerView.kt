@@ -92,6 +92,7 @@ import androidx.media3.ui.PlayerView
 import com.phimai.android.data.model.QualityTier
 import com.phimai.android.data.net.PhimAiHttp
 import com.phimai.android.data.util.PhimAiUtils
+import com.phimai.android.player.shouldKeepScreenOn
 import com.phimai.android.ui.theme.cinema
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -159,9 +160,11 @@ fun ExoPlayerView(
         }
     }
 
-    var isPlaying by remember { mutableStateOf(exoPlayer.isPlaying) }
-    var isBuffering by remember { mutableStateOf(exoPlayer.playbackState == Player.STATE_BUFFERING) }
-    var isEnded by remember { mutableStateOf(exoPlayer.playbackState == Player.STATE_ENDED) }
+    var isPlaying by remember(exoPlayer) { mutableStateOf(exoPlayer.isPlaying) }
+    var playWhenReady by remember(exoPlayer) { mutableStateOf(exoPlayer.playWhenReady) }
+    var playbackState by remember(exoPlayer) { mutableIntStateOf(exoPlayer.playbackState) }
+    var isBuffering by remember(exoPlayer) { mutableStateOf(exoPlayer.playbackState == Player.STATE_BUFFERING) }
+    var isEnded by remember(exoPlayer) { mutableStateOf(exoPlayer.playbackState == Player.STATE_ENDED) }
     var currentPosition by remember { mutableLongStateOf(exoPlayer.currentPosition.coerceAtLeast(0L)) }
     var duration by remember { mutableLongStateOf(exoPlayer.duration.coerceAtLeast(1L)) }
     var showControls by remember { mutableStateOf(true) }
@@ -230,6 +233,7 @@ fun ExoPlayerView(
             }
 
             override fun onPlaybackStateChanged(state: Int) {
+                playbackState = state
                 isBuffering = state == Player.STATE_BUFFERING
                 isEnded = state == Player.STATE_ENDED
                 if (state == Player.STATE_READY && hasError) {
@@ -239,6 +243,10 @@ fun ExoPlayerView(
                 if (state == Player.STATE_ENDED) {
                     onEndedNext?.invoke()
                 }
+            }
+
+            override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) {
+                playWhenReady = ready
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -254,11 +262,23 @@ fun ExoPlayerView(
             }
         }
         exoPlayer.addListener(listener)
+        isPlaying = exoPlayer.isPlaying
+        playWhenReady = exoPlayer.playWhenReady
+        playbackState = exoPlayer.playbackState
+        isBuffering = playbackState == Player.STATE_BUFFERING
+        isEnded = playbackState == Player.STATE_ENDED
         onDispose {
             exoPlayer.removeListener(listener)
             if (ownsPlayer) exoPlayer.release()
         }
     }
+
+    val keepScreenAwake = shouldKeepScreenOn(
+        isPlaying = isPlaying,
+        playWhenReady = playWhenReady,
+        playbackState = playbackState,
+        hasError = hasError
+    )
 
     var stallEpoch by remember { mutableIntStateOf(0) }
     LaunchedEffect(isBuffering, stallEpoch) {
@@ -299,6 +319,7 @@ fun ExoPlayerView(
                     setKeepContentOnPlayerReset(true)
                     setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                     this.resizeMode = resizeMode
+                    this.keepScreenOn = keepScreenAwake
                     setShowNextButton(false)
                     setShowPreviousButton(false)
                 }
@@ -306,8 +327,12 @@ fun ExoPlayerView(
             update = { view ->
                 if (view.player !== exoPlayer) view.player = exoPlayer
                 view.resizeMode = resizeMode
+                if (view.keepScreenOn != keepScreenAwake) view.keepScreenOn = keepScreenAwake
             },
-            onRelease = { view -> view.player = null },
+            onRelease = { view ->
+                view.keepScreenOn = false
+                view.player = null
+            },
             modifier = Modifier.fillMaxSize()
         )
 

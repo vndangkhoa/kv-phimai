@@ -51,7 +51,7 @@ class UpdateManager @Inject constructor(
                 if (tagName.removePrefix("v").startsWith("tv")) continue
 
                 val releaseNotes = root["body"]?.jsonPrimitive?.content ?: ""
-                val latestVer = tagName.removePrefix("v").trim()
+                val latestVer = tagName.removePrefix("android-").removePrefix("v").trim()
                 val currentVer = currentVersion.removePrefix("v").trim()
 
                 var apkUrl = ""

@@ -49,6 +49,13 @@ data class NowPlaying(
     val thumbnail: String = ""
 )
 
+fun shouldKeepScreenOn(
+    isPlaying: Boolean,
+    playWhenReady: Boolean,
+    playbackState: Int,
+    hasError: Boolean = false
+): Boolean = !hasError && (isPlaying || (playWhenReady && playbackState == Player.STATE_BUFFERING))
+
 @OptIn(UnstableApi::class)
 @Singleton
 class PlaybackManager @Inject constructor(
@@ -105,6 +112,17 @@ class PlaybackManager @Inject constructor(
     private val _playbackSpeed = MutableStateFlow(1f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
+    private val _keepScreenOn = MutableStateFlow(false)
+    val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
+
+    private fun refreshKeepScreenOn(p: Player) {
+        _keepScreenOn.value = shouldKeepScreenOn(
+            isPlaying = p.isPlaying,
+            playWhenReady = p.playWhenReady,
+            playbackState = p.playbackState
+        )
+    }
+
     @Volatile
     var isDashActive: Boolean = false
         private set
@@ -140,10 +158,20 @@ class PlaybackManager @Inject constructor(
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) {
                         Log.e(TAG, "Player error ${error.errorCodeName}: ${error.message}", error)
+                        _keepScreenOn.value = false
                     }
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         if (isPlaying) ensureMediaServiceStarted()
+                        refreshKeepScreenOn(this@apply)
+                    }
+
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        refreshKeepScreenOn(this@apply)
+                    }
+
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        refreshKeepScreenOn(this@apply)
                     }
 
                     override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -374,6 +402,7 @@ class PlaybackManager @Inject constructor(
         _activeHeight.value = 0
         lastSwitchAt = 0L
         mediaServiceRequested = false
+        _keepScreenOn.value = false
         _nowPlaying.value = null
     }
 

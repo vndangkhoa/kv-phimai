@@ -32,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import com.phimai.android.player.NowPlaying
+import com.phimai.android.player.shouldKeepScreenOn
 import com.phimai.android.ui.theme.cinema
 import kotlinx.coroutines.delay
 
@@ -178,6 +180,8 @@ fun FloatingMiniPlayer(
 ) {
     val palette = cinema
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
+    var playWhenReady by remember(player) { mutableStateOf(player.playWhenReady) }
+    var playbackState by remember(player) { mutableIntStateOf(player.playbackState) }
     var progress by remember(player) {
         val dur = player.duration.coerceAtLeast(1L)
         mutableFloatStateOf((player.currentPosition.toFloat() / dur).coerceIn(0f, 1f))
@@ -188,10 +192,27 @@ fun FloatingMiniPlayer(
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
             }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                playbackState = state
+            }
+
+            override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) {
+                playWhenReady = ready
+            }
         }
         player.addListener(listener)
+        isPlaying = player.isPlaying
+        playWhenReady = player.playWhenReady
+        playbackState = player.playbackState
         onDispose { player.removeListener(listener) }
     }
+
+    val keepScreenAwake = shouldKeepScreenOn(
+        isPlaying = isPlaying,
+        playWhenReady = playWhenReady,
+        playbackState = playbackState
+    )
 
     LaunchedEffect(player, isPlaying) {
         val dur = player.duration.coerceAtLeast(1L)
@@ -229,14 +250,21 @@ fun FloatingMiniPlayer(
                         this.player = player
                         useController = false
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        keepScreenOn = keepScreenAwake
                         setKeepContentOnPlayerReset(true)
                         setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                         setShowNextButton(false)
                         setShowPreviousButton(false)
                     }
                 },
-                update = { view -> if (view.player !== player) view.player = player },
-                onRelease = { view -> view.player = null },
+                update = { view ->
+                    if (view.player !== player) view.player = player
+                    if (view.keepScreenOn != keepScreenAwake) view.keepScreenOn = keepScreenAwake
+                },
+                onRelease = { view ->
+                    view.keepScreenOn = false
+                    view.player = null
+                },
                 modifier = Modifier.fillMaxSize()
             )
             Box(
