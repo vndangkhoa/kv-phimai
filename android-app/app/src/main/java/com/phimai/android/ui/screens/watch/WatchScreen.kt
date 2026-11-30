@@ -233,6 +233,7 @@ fun WatchScreen(
                 onEnterPip = pipAction,
                 onBackClick = { isFullscreen = false },
                 onEndedNext = onFilmEnded,
+                onStall = { viewModel.handlePlaybackStall() },
                 onError = { viewModel.handlePlaybackError() },
                 modifier = Modifier.fillMaxSize()
             )
@@ -282,6 +283,7 @@ fun WatchScreen(
                 hideOverlayControls = hideOverlay,
                 onBackClick = { navController.popBackStack() },
                 onEndedNext = onFilmEnded,
+                onStall = { viewModel.handlePlaybackStall() },
                 onError = { viewModel.handlePlaybackError() },
                 modifier = playerMod
             )

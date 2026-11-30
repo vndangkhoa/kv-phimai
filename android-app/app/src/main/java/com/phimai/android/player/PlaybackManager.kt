@@ -17,7 +17,14 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.cache.CacheDataSink
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -32,6 +39,8 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.phimai.android.data.model.QualityTier
 import com.phimai.android.data.net.PhimAiHttp
 import com.phimai.android.data.util.PhimAiUtils
@@ -39,6 +48,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -56,6 +67,63 @@ fun shouldKeepScreenOn(
     hasError: Boolean = false
 ): Boolean = !hasError && (isPlaying || (playWhenReady && playbackState == Player.STATE_BUFFERING))
 
+fun clampInitialBitrateBps(savedBps: Long): Long =
+    if (savedBps >= 500_000L) savedBps.coerceIn(700_000L, 2_500_000L) else 1_800_000L
+
+fun preferredMimeTypesForTier(tier: QualityTier, hardwareAv1: Boolean): Array<String> = when (tier) {
+    QualityTier.AUTO -> if (hardwareAv1) {
+        arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_AV1)
+    } else {
+        arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9)
+    }
+    QualityTier.UHD_4K, QualityTier.QHD_2K -> if (hardwareAv1) {
+        arrayOf(MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)
+    } else {
+        arrayOf(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)
+    }
+    QualityTier.FHD_1080,
+    QualityTier.HD_720,
+    QualityTier.SD_480,
+    QualityTier.LOW_360 -> arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9)
+}
+
+fun nextStepDownHeight(activeHeight: Int, currentCap: Int): Int? {
+    val effective = when {
+        currentCap > 0 && activeHeight > 0 -> minOf(currentCap, activeHeight)
+        currentCap > 0 -> currentCap
+        activeHeight > 0 -> activeHeight
+        else -> 1080
+    }
+    return when {
+        effective > 720 -> 720
+        effective > 480 -> 480
+        effective > 360 -> 360
+        else -> null
+    }
+}
+
+fun stableMediaCacheKey(rawUrl: String): String {
+    if (!rawUrl.contains("videoplayback")) return rawUrl
+    val rawQuery = runCatching { URI(rawUrl).rawQuery }.getOrNull() ?: return rawUrl
+    var id = ""
+    var itag = ""
+    var lmt = ""
+    for (part in rawQuery.split('&')) {
+        val eq = part.indexOf('=')
+        if (eq <= 0) continue
+        when (part.substring(0, eq)) {
+            "id" -> id = part.substring(eq + 1)
+            "itag" -> itag = part.substring(eq + 1)
+            "lmt" -> lmt = part.substring(eq + 1)
+        }
+    }
+    return if (id.isNotBlank() && itag.isNotBlank() && lmt.isNotBlank()) {
+        "yt_vp|$id|$itag|$lmt"
+    } else {
+        rawUrl
+    }
+}
+
 @OptIn(UnstableApi::class)
 @Singleton
 class PlaybackManager @Inject constructor(
@@ -67,17 +135,26 @@ class PlaybackManager @Inject constructor(
         private const val PREF_BANDWIDTH_BPS = "bw_bps"
         private const val BANDWIDTH_PERSIST_INTERVAL_MS = 4_000L
         private const val QUALITY_SWITCH_DEBOUNCE_MS = 350L
+        private const val MEDIA_CACHE_MAX_BYTES = 150L * 1024 * 1024
+        private const val CACHE_FRAGMENT_BYTES = 2L * 1024 * 1024
     }
 
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     private var lastBandwidthPersistAt = 0L
 
+    private val mediaCache: SimpleCache by lazy {
+        val dir = File(context.cacheDir, "phimai_media_cache")
+        SimpleCache(
+            dir,
+            LeastRecentlyUsedCacheEvictor(MEDIA_CACHE_MAX_BYTES),
+            StandaloneDatabaseProvider(context)
+        )
+    }
+
     private val bandwidthMeter: DefaultBandwidthMeter by lazy {
         val saved = prefs.getLong(PREF_BANDWIDTH_BPS, 0L)
         DefaultBandwidthMeter.Builder(context)
-            .setInitialBitrateEstimate(
-                if (saved >= 500_000L) saved.coerceAtMost(80_000_000L) else 4_000_000L
-            )
+            .setInitialBitrateEstimate(clampInitialBitrateBps(saved))
             .build()
     }
 
@@ -92,10 +169,10 @@ class PlaybackManager @Inject constructor(
         DefaultTrackSelector(
             context,
             AdaptiveTrackSelection.Factory(
-                3_000,
-                12_000,
-                12_000,
-                0.85f
+                6_000,
+                25_000,
+                15_000,
+                0.70f
             )
         ).also { applyTier(it, QualityTier.AUTO) }
     }
@@ -128,11 +205,49 @@ class PlaybackManager @Inject constructor(
         private set
 
     private var currentTier: QualityTier = QualityTier.AUTO
+    private var autoMaxHeightCap: Int = 0
     private var loadedKey: String? = null
     private var lastSwitchAt: Long = 0L
     private var mediaServiceRequested = false
 
-    private val httpFactory = OkHttpDataSource.Factory(PhimAiHttp.client)
+    private val httpFactory = OkHttpDataSource.Factory(PhimAiHttp.mediaClient)
+
+    private val loadErrorHandlingPolicy = object : DefaultLoadErrorHandlingPolicy(4) {
+        override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val ex = loadErrorInfo.exception
+            if (ex is HttpDataSource.InvalidResponseCodeException &&
+                (ex.responseCode == 403 || ex.responseCode == 404 || ex.responseCode == 410)
+            ) {
+                return C.TIME_UNSET
+            }
+            return if (loadErrorInfo.errorCount <= 4) {
+                ((loadErrorInfo.errorCount - 1) * 500L).coerceAtMost(2_000L)
+            } else {
+                C.TIME_UNSET
+            }
+        }
+    }
+
+    private fun buildMediaDataSourceFactories(gatewayHost: String?): Pair<DataSource.Factory, DataSource.Factory> {
+        val resolvingHttpFactory = ResolvingDataSource.Factory(httpFactory) { dataSpec ->
+            val original = dataSpec.uri.toString()
+            val rewritten = PhimAiUtils.rewriteGatewayUrl(original, gatewayHost)
+            if (rewritten == original) dataSpec else dataSpec.withUri(Uri.parse(rewritten))
+        }
+        val cachedFactory = CacheDataSource.Factory()
+            .setCache(mediaCache)
+            .setUpstreamDataSourceFactory(resolvingHttpFactory)
+            .setCacheWriteDataSinkFactory(
+                CacheDataSink.Factory()
+                    .setCache(mediaCache)
+                    .setFragmentSize(CACHE_FRAGMENT_BYTES)
+            )
+            .setCacheKeyFactory { dataSpec ->
+                dataSpec.key ?: stableMediaCacheKey(dataSpec.uri.toString())
+            }
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        return resolvingHttpFactory to cachedFactory
+    }
 
     val player: ExoPlayer by lazy {
         ExoPlayer.Builder(context)
@@ -141,7 +256,8 @@ class PlaybackManager @Inject constructor(
             .setTrackSelector(trackSelector)
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(10_000, 50_000, 1_000, 2_500)
+                    .setBufferDurationsMs(15_000, 45_000, 500, 1_500)
+                    .setBackBuffer(20_000, true)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
             )
@@ -199,27 +315,41 @@ class PlaybackManager @Inject constructor(
 
     fun setQualityTier(tier: QualityTier) {
         currentTier = tier
-        applyTier(trackSelector, tier)
+        autoMaxHeightCap = 0
+        applyTier(trackSelector, tier, 0)
     }
 
-    private fun applyTier(selector: DefaultTrackSelector, tier: QualityTier) {
-        val mimes = if (hardwareAv1) arrayOf(MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_H264)
-        else arrayOf(MimeTypes.VIDEO_H264)
+    fun stepDownDashQuality(): Boolean {
+        if (!isDashActive || currentTier != QualityTier.AUTO) return false
+        val nextCap = nextStepDownHeight(_activeHeight.value, autoMaxHeightCap) ?: return false
+        autoMaxHeightCap = nextCap
+        applyTier(trackSelector, currentTier, nextCap)
+        Log.i(TAG, "Stepping down DASH auto max height to ${nextCap}p after stall")
+        return true
+    }
+
+    private fun applyTier(
+        selector: DefaultTrackSelector,
+        tier: QualityTier,
+        autoCap: Int = autoMaxHeightCap
+    ) {
+        val mimes = preferredMimeTypesForTier(tier, hardwareAv1)
 
         val b = selector.buildUponParameters()
             .setAllowVideoMixedMimeTypeAdaptiveness(false)
             .setExceedVideoConstraintsIfNecessary(true)
             .clearVideoSizeConstraints()
             .setForceHighestSupportedBitrate(false)
+            .setPreferredVideoMimeTypes(*mimes)
 
         when (tier) {
-            QualityTier.AUTO -> b.setPreferredVideoMimeTypes(*mimes)
-            QualityTier.UHD_4K -> b.setPreferredVideoMimeTypes(*mimes).setMaxVideoSize(Int.MAX_VALUE, 2160)
-            QualityTier.QHD_2K -> b.setPreferredVideoMimeTypes(*mimes).setMaxVideoSize(Int.MAX_VALUE, 1440)
-            QualityTier.FHD_1080 -> b.setPreferredVideoMimeTypes(MimeTypes.VIDEO_H264).setMaxVideoSize(Int.MAX_VALUE, 1080)
-            QualityTier.HD_720 -> b.setPreferredVideoMimeTypes(MimeTypes.VIDEO_H264).setMaxVideoSize(Int.MAX_VALUE, 720)
-            QualityTier.SD_480 -> b.setPreferredVideoMimeTypes(MimeTypes.VIDEO_H264).setMaxVideoSize(Int.MAX_VALUE, 480)
-            QualityTier.LOW_360 -> b.setPreferredVideoMimeTypes(MimeTypes.VIDEO_H264).setMaxVideoSize(Int.MAX_VALUE, 360)
+            QualityTier.AUTO -> if (autoCap > 0) b.setMaxVideoSize(Int.MAX_VALUE, autoCap)
+            QualityTier.UHD_4K -> b.setMaxVideoSize(Int.MAX_VALUE, 2160)
+            QualityTier.QHD_2K -> b.setMaxVideoSize(Int.MAX_VALUE, 1440)
+            QualityTier.FHD_1080 -> b.setMaxVideoSize(Int.MAX_VALUE, 1080)
+            QualityTier.HD_720 -> b.setMaxVideoSize(Int.MAX_VALUE, 720)
+            QualityTier.SD_480 -> b.setMaxVideoSize(Int.MAX_VALUE, 480)
+            QualityTier.LOW_360 -> b.setMaxVideoSize(Int.MAX_VALUE, 360)
         }
         selector.setParameters(b)
     }
@@ -243,6 +373,7 @@ class PlaybackManager @Inject constructor(
     }
 
     private fun reflectMetadataIntoPlayer(filmId: String, title: String, channelTitle: String, thumbnail: String) {
+        if (!isDashActive || player.playbackState != Player.STATE_READY) return
         if (loadedKey?.startsWith("$filmId|") != true || player.mediaItemCount == 0) return
         runCatching {
             val item = player.getMediaItemAt(0)
@@ -264,11 +395,11 @@ class PlaybackManager @Inject constructor(
                 player.playWhenReady = true
                 return
             }
-            val resolvingFactory = ResolvingDataSource.Factory(httpFactory) { dataSpec ->
-                val original = dataSpec.uri.toString()
-                val rewritten = PhimAiUtils.rewriteGatewayUrl(original, gatewayHost)
-                if (rewritten == original) dataSpec else dataSpec.withUri(Uri.parse(rewritten))
+            if (loadedKey?.startsWith("$filmId|") != true && autoMaxHeightCap != 0) {
+                autoMaxHeightCap = 0
+                applyTier(trackSelector, currentTier, 0)
             }
+            val (manifestFactory, chunkFactory) = buildMediaDataSourceFactories(gatewayHost)
             val meta = _nowPlaying.value
             val item = MediaItem.Builder()
                 .setUri(Uri.parse(manifestUrl))
@@ -282,9 +413,11 @@ class PlaybackManager @Inject constructor(
                 )
                 .build()
             val source = DashMediaSource.Factory(
-                DefaultDashChunkSource.Factory(resolvingFactory),
-                resolvingFactory
-            ).createMediaSource(item)
+                DefaultDashChunkSource.Factory(chunkFactory),
+                manifestFactory
+            )
+                .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+                .createMediaSource(item)
 
             loadedKey = key
             isDashActive = true
@@ -311,6 +444,7 @@ class PlaybackManager @Inject constructor(
                 player.playWhenReady = true
                 return
             }
+            val (manifestFactory, _) = buildMediaDataSourceFactories(null)
             val meta = _nowPlaying.value
             val item = MediaItem.Builder()
                 .setUri(Uri.parse(hlsUrl))
@@ -323,7 +457,9 @@ class PlaybackManager @Inject constructor(
                         .build()
                 )
                 .build()
-            val source = HlsMediaSource.Factory(httpFactory).createMediaSource(item)
+            val source = HlsMediaSource.Factory(manifestFactory)
+                .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+                .createMediaSource(item)
             loadedKey = key
             isDashActive = true
             lastSwitchAt = SystemClock.elapsedRealtime()
@@ -353,6 +489,11 @@ class PlaybackManager @Inject constructor(
                 currentPos.coerceAtMost((dur - 5_000L).coerceAtLeast(0L))
             } else currentPos
 
+            val (_, chunkFactory) = buildMediaDataSourceFactories(null)
+            val progressiveFactory = ProgressiveMediaSource.Factory(chunkFactory)
+                .setContinueLoadingCheckIntervalBytes(256 * 1024)
+                .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+
             val meta = _nowPlaying.value
             val mediaMetadata = MediaMetadata.Builder()
                 .setTitle(meta?.title.orEmpty())
@@ -363,9 +504,9 @@ class PlaybackManager @Inject constructor(
                 .setUri(Uri.parse(videoUrl))
                 .setMediaMetadata(mediaMetadata)
                 .build()
-            val videoSource = ProgressiveMediaSource.Factory(httpFactory).createMediaSource(videoItem)
+            val videoSource = progressiveFactory.createMediaSource(videoItem)
             val source = if (!audioUrl.isNullOrBlank()) {
-                val audioSource = ProgressiveMediaSource.Factory(httpFactory)
+                val audioSource = progressiveFactory
                     .createMediaSource(MediaItem.fromUri(Uri.parse(audioUrl)))
                 MergingMediaSource(videoSource, audioSource)
             } else {
@@ -399,6 +540,7 @@ class PlaybackManager @Inject constructor(
         }
         loadedKey = null
         isDashActive = false
+        autoMaxHeightCap = 0
         _activeHeight.value = 0
         lastSwitchAt = 0L
         mediaServiceRequested = false

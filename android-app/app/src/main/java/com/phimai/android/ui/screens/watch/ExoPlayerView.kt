@@ -98,7 +98,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val TAG = "PhimAiExoPlayerView"
-private const val STALL_TIMEOUT_MS = 16_000L
+private const val STALL_TIMEOUT_MS = 12_000L
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -120,6 +120,7 @@ fun ExoPlayerView(
     hideOverlayControls: Boolean = false,
     onBackClick: (() -> Unit)? = null,
     onEndedNext: (() -> Unit)? = null,
+    onStall: (() -> Boolean)? = null,
     onError: (() -> Boolean)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -281,12 +282,17 @@ fun ExoPlayerView(
     )
 
     var stallEpoch by remember { mutableIntStateOf(0) }
-    LaunchedEffect(isBuffering, stallEpoch) {
-        if (!isBuffering) return@LaunchedEffect
+    LaunchedEffect(isBuffering, playWhenReady, stallEpoch) {
+        if (!isBuffering || !playWhenReady || hasError) return@LaunchedEffect
+        val startPos = exoPlayer.currentPosition
         delay(STALL_TIMEOUT_MS)
-        if (exoPlayer.playbackState == Player.STATE_BUFFERING && !hasError) {
+        if (exoPlayer.playbackState == Player.STATE_BUFFERING &&
+            exoPlayer.playWhenReady &&
+            !hasError &&
+            exoPlayer.currentPosition == startPos
+        ) {
             stallEpoch++
-            val handled = onError?.invoke() == true
+            val handled = (onStall ?: onError)?.invoke() == true
             if (!handled) {
                 hasError = true
                 errorMessage = "Luồng phát đang phản hồi chậm"

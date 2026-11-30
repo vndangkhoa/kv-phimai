@@ -201,10 +201,16 @@ class WatchViewModel @Inject constructor(
         tier: QualityTier,
         options: List<QualityOption>,
         bestAudio: String?,
-        directFallback: String
+        directFallback: String,
+        preferMuxed: Boolean = false
     ): Pair<String, String?> {
         if (options.isEmpty()) return directFallback to null
-        val targetHeight = if (tier == QualityTier.AUTO) 1080 else tier.maxHeight
+        if (preferMuxed && tier == QualityTier.AUTO) {
+            val muxed = options.firstOrNull { it.hasAudio && it.height <= 720 }
+                ?: options.firstOrNull { it.hasAudio }
+            if (muxed != null) return muxed.url to null
+        }
+        val targetHeight = if (tier == QualityTier.AUTO) 720 else tier.maxHeight
         val picked = options.firstOrNull { it.height <= targetHeight } ?: options.last()
         return if (picked.hasAudio || bestAudio == null) {
             picked.url to null
@@ -223,6 +229,16 @@ class WatchViewModel @Inject constructor(
             playbackManagerRef.playDirect(activeFilmId, picked.first, picked.second)
             _uiState.value = st.copy(selectedUrl = picked.first)
         }
+    }
+
+    fun handlePlaybackStall(): Boolean {
+        if (playbackManagerRef.isDashActive &&
+            _uiState.value.selectedTier == QualityTier.AUTO &&
+            playbackManagerRef.stepDownDashQuality()
+        ) {
+            return true
+        }
+        return handlePlaybackError()
     }
 
     fun handlePlaybackError(): Boolean {
@@ -246,7 +262,13 @@ class WatchViewModel @Inject constructor(
             val direct = PhimAiUtils.resolveServerUrl(serverUrl, payload?.directStreamUrl)
                 .ifBlank { PhimAiUtils.progressiveFallbackUrl(serverUrl, id) }
             if (stage == 1) {
-                val picked = pickStreamForTier(_uiState.value.selectedTier, options, audio, direct)
+                val picked = pickStreamForTier(
+                    tier = _uiState.value.selectedTier,
+                    options = options,
+                    bestAudio = audio,
+                    directFallback = direct,
+                    preferMuxed = _uiState.value.selectedTier == QualityTier.AUTO
+                )
                 playbackManagerRef.playDirect(id, picked.first, picked.second)
                 _uiState.value = _uiState.value.copy(
                     selectedUrl = picked.first,
