@@ -210,7 +210,11 @@ class WatchViewModel @Inject constructor(
                 ?: options.firstOrNull { it.hasAudio }
             if (muxed != null) return muxed.url to null
         }
-        val targetHeight = if (tier == QualityTier.AUTO) 720 else tier.maxHeight
+        val targetHeight = when {
+            tier == QualityTier.AUTO && preferMuxed -> 720
+            tier == QualityTier.AUTO -> 2160
+            else -> tier.maxHeight
+        }
         val picked = options.firstOrNull { it.height <= targetHeight } ?: options.last()
         return if (picked.hasAudio || bestAudio == null) {
             picked.url to null

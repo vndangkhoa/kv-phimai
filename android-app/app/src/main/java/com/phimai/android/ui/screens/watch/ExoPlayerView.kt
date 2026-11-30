@@ -98,7 +98,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val TAG = "PhimAiExoPlayerView"
-private const val STALL_TIMEOUT_MS = 12_000L
+private const val STALL_TIMEOUT_MS = 18_000L
 
 @OptIn(UnstableApi::class)
 @Composable

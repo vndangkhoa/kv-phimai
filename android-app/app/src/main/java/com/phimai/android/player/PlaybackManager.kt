@@ -68,23 +68,32 @@ fun shouldKeepScreenOn(
 ): Boolean = !hasError && (isPlaying || (playWhenReady && playbackState == Player.STATE_BUFFERING))
 
 fun clampInitialBitrateBps(savedBps: Long): Long =
-    if (savedBps >= 500_000L) savedBps.coerceIn(700_000L, 2_500_000L) else 1_800_000L
+    if (savedBps >= 500_000L) savedBps.coerceIn(1_500_000L, 60_000_000L) else 8_000_000L
 
-fun preferredMimeTypesForTier(tier: QualityTier, hardwareAv1: Boolean): Array<String> = when (tier) {
-    QualityTier.AUTO -> if (hardwareAv1) {
-        arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_AV1)
-    } else {
-        arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9)
+fun preferredMimeTypesForTier(
+    tier: QualityTier,
+    hardwareAv1: Boolean,
+    hardwareVp9: Boolean = true
+): Array<String> = when {
+    hardwareAv1 -> when (tier) {
+        QualityTier.AUTO,
+        QualityTier.UHD_4K,
+        QualityTier.QHD_2K,
+        QualityTier.FHD_1080 -> emptyArray()
+        QualityTier.HD_720,
+        QualityTier.SD_480,
+        QualityTier.LOW_360 -> arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_AV1)
     }
-    QualityTier.UHD_4K, QualityTier.QHD_2K -> if (hardwareAv1) {
-        arrayOf(MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)
-    } else {
-        arrayOf(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)
+    hardwareVp9 -> when (tier) {
+        QualityTier.AUTO,
+        QualityTier.UHD_4K,
+        QualityTier.QHD_2K -> arrayOf(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)
+        QualityTier.FHD_1080,
+        QualityTier.HD_720,
+        QualityTier.SD_480,
+        QualityTier.LOW_360 -> arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9)
     }
-    QualityTier.FHD_1080,
-    QualityTier.HD_720,
-    QualityTier.SD_480,
-    QualityTier.LOW_360 -> arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9)
+    else -> arrayOf(MimeTypes.VIDEO_H264)
 }
 
 fun nextStepDownHeight(activeHeight: Int, currentCap: Int): Int? {
@@ -95,11 +104,23 @@ fun nextStepDownHeight(activeHeight: Int, currentCap: Int): Int? {
         else -> 1080
     }
     return when {
+        effective > 1440 -> 1440
+        effective > 1080 -> 1080
         effective > 720 -> 720
         effective > 480 -> 480
         effective > 360 -> 360
         else -> null
     }
+}
+
+fun shouldRecoverAutoCap(currentCap: Int, bitrateBps: Long, elapsedSinceCapMs: Long): Boolean {
+    if (currentCap <= 0 || elapsedSinceCapMs < 30_000L) return false
+    val threshold = when {
+        currentCap >= 1440 -> 18_000_000L
+        currentCap >= 1080 -> 10_000_000L
+        else -> 5_500_000L
+    }
+    return bitrateBps >= threshold
 }
 
 fun stableMediaCacheKey(rawUrl: String): String {
@@ -165,14 +186,21 @@ class PlaybackManager @Inject constructor(
         }.getOrDefault(false)
     }
 
+    private val hardwareVp9: Boolean by lazy {
+        runCatching {
+            MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_VP9, false, false)
+                .any { it.hardwareAccelerated }
+        }.getOrDefault(true)
+    }
+
     private val trackSelector: DefaultTrackSelector by lazy {
         DefaultTrackSelector(
             context,
             AdaptiveTrackSelection.Factory(
-                6_000,
-                25_000,
+                2_500,
                 15_000,
-                0.70f
+                10_000,
+                0.85f
             )
         ).also { applyTier(it, QualityTier.AUTO) }
     }
@@ -206,6 +234,7 @@ class PlaybackManager @Inject constructor(
 
     private var currentTier: QualityTier = QualityTier.AUTO
     private var autoMaxHeightCap: Int = 0
+    private var autoCapSetAtMs: Long = 0L
     private var loadedKey: String? = null
     private var lastSwitchAt: Long = 0L
     private var mediaServiceRequested = false
@@ -308,6 +337,16 @@ class PlaybackManager @Inject constructor(
                             lastBandwidthPersistAt = now
                             prefs.edit().putLong(PREF_BANDWIDTH_BPS, bitrateEstimate).apply()
                         }
+                        if (isDashActive &&
+                            currentTier == QualityTier.AUTO &&
+                            autoMaxHeightCap > 0 &&
+                            shouldRecoverAutoCap(autoMaxHeightCap, bitrateEstimate, now - autoCapSetAtMs)
+                        ) {
+                            autoMaxHeightCap = 0
+                            autoCapSetAtMs = 0L
+                            applyTier(this@PlaybackManager.trackSelector, currentTier, 0)
+                            Log.i(TAG, "Recovered DASH auto max height cap after sustained bandwidth")
+                        }
                     }
                 })
             }
@@ -316,6 +355,7 @@ class PlaybackManager @Inject constructor(
     fun setQualityTier(tier: QualityTier) {
         currentTier = tier
         autoMaxHeightCap = 0
+        autoCapSetAtMs = 0L
         applyTier(trackSelector, tier, 0)
     }
 
@@ -323,6 +363,7 @@ class PlaybackManager @Inject constructor(
         if (!isDashActive || currentTier != QualityTier.AUTO) return false
         val nextCap = nextStepDownHeight(_activeHeight.value, autoMaxHeightCap) ?: return false
         autoMaxHeightCap = nextCap
+        autoCapSetAtMs = SystemClock.elapsedRealtime()
         applyTier(trackSelector, currentTier, nextCap)
         Log.i(TAG, "Stepping down DASH auto max height to ${nextCap}p after stall")
         return true
@@ -333,13 +374,16 @@ class PlaybackManager @Inject constructor(
         tier: QualityTier,
         autoCap: Int = autoMaxHeightCap
     ) {
-        val mimes = preferredMimeTypesForTier(tier, hardwareAv1)
+        val mimes = preferredMimeTypesForTier(tier, hardwareAv1, hardwareVp9)
+        val isManualTier = tier != QualityTier.AUTO
 
         val b = selector.buildUponParameters()
-            .setAllowVideoMixedMimeTypeAdaptiveness(false)
+            .setAllowVideoMixedMimeTypeAdaptiveness(true)
+            .setAllowVideoNonSeamlessAdaptiveness(true)
             .setExceedVideoConstraintsIfNecessary(true)
             .clearVideoSizeConstraints()
-            .setForceHighestSupportedBitrate(false)
+            .clearViewportSizeConstraints()
+            .setForceHighestSupportedBitrate(isManualTier)
             .setPreferredVideoMimeTypes(*mimes)
 
         when (tier) {
@@ -397,6 +441,7 @@ class PlaybackManager @Inject constructor(
             }
             if (loadedKey?.startsWith("$filmId|") != true && autoMaxHeightCap != 0) {
                 autoMaxHeightCap = 0
+                autoCapSetAtMs = 0L
                 applyTier(trackSelector, currentTier, 0)
             }
             val (manifestFactory, chunkFactory) = buildMediaDataSourceFactories(gatewayHost)
@@ -541,6 +586,7 @@ class PlaybackManager @Inject constructor(
         loadedKey = null
         isDashActive = false
         autoMaxHeightCap = 0
+        autoCapSetAtMs = 0L
         _activeHeight.value = 0
         lastSwitchAt = 0L
         mediaServiceRequested = false

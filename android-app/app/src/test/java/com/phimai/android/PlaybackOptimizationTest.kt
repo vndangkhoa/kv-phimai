@@ -5,11 +5,14 @@ import com.phimai.android.data.model.QualityTier
 import com.phimai.android.player.clampInitialBitrateBps
 import com.phimai.android.player.nextStepDownHeight
 import com.phimai.android.player.preferredMimeTypesForTier
+import com.phimai.android.player.shouldRecoverAutoCap
 import com.phimai.android.player.stableMediaCacheKey
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackOptimizationTest {
@@ -36,33 +39,36 @@ class PlaybackOptimizationTest {
     }
 
     @Test
-    fun preferredMimeTypesForTierPrioritizesH264OnAutoEvenWithHardwareAv1() {
-        assertArrayEquals(
-            arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_AV1),
-            preferredMimeTypesForTier(QualityTier.AUTO, hardwareAv1 = true)
-        )
-        assertArrayEquals(
-            arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9),
-            preferredMimeTypesForTier(QualityTier.AUTO, hardwareAv1 = false)
-        )
-        assertArrayEquals(
-            arrayOf(MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264),
-            preferredMimeTypesForTier(QualityTier.UHD_4K, hardwareAv1 = true)
-        )
-        assertArrayEquals(
-            arrayOf(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264),
-            preferredMimeTypesForTier(QualityTier.QHD_2K, hardwareAv1 = false)
-        )
-        for (tier in listOf(QualityTier.FHD_1080, QualityTier.HD_720, QualityTier.SD_480, QualityTier.LOW_360)) {
+    fun preferredMimeTypesForTierUnlocksMaxResolutionForHardwareDecoders() {
+        // Hardware AV1 + VP9: high tiers remain uncapped by codec so 4K/2K/1080p all compete cleanly
+        for (tier in listOf(QualityTier.AUTO, QualityTier.UHD_4K, QualityTier.QHD_2K, QualityTier.FHD_1080)) {
             assertArrayEquals(
-                arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9),
-                preferredMimeTypesForTier(tier, hardwareAv1 = true)
+                emptyArray<String>(),
+                preferredMimeTypesForTier(tier, hardwareAv1 = true, hardwareVp9 = true)
             )
         }
+        // Hardware VP9 only (no hardware AV1): AUTO/4K/2K prefer VP9 -> H264 (enabling 2K/4K without software AV1)
+        for (tier in listOf(QualityTier.AUTO, QualityTier.UHD_4K, QualityTier.QHD_2K)) {
+            assertArrayEquals(
+                arrayOf(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264),
+                preferredMimeTypesForTier(tier, hardwareAv1 = false, hardwareVp9 = true)
+            )
+        }
+        assertArrayEquals(
+            arrayOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9),
+            preferredMimeTypesForTier(QualityTier.FHD_1080, hardwareAv1 = false, hardwareVp9 = true)
+        )
+        // H264-only hardware: avoid software VP9/AV1
+        assertArrayEquals(
+            arrayOf(MimeTypes.VIDEO_H264),
+            preferredMimeTypesForTier(QualityTier.AUTO, hardwareAv1 = false, hardwareVp9 = false)
+        )
     }
 
     @Test
-    fun nextStepDownHeightStepsDownProgressivelyAndStopsAt360p() {
+    fun nextStepDownHeightStepsDownThrough4kAnd2kBefore720p() {
+        assertEquals(1440, nextStepDownHeight(activeHeight = 2160, currentCap = 0))
+        assertEquals(1080, nextStepDownHeight(activeHeight = 1440, currentCap = 1440))
         assertEquals(720, nextStepDownHeight(activeHeight = 1080, currentCap = 0))
         assertEquals(720, nextStepDownHeight(activeHeight = 0, currentCap = 0))
         assertEquals(480, nextStepDownHeight(activeHeight = 720, currentCap = 720))
@@ -71,11 +77,22 @@ class PlaybackOptimizationTest {
     }
 
     @Test
-    fun clampInitialBitrateBpsAvoidsCold1080pOvershoot() {
-        assertEquals(1_800_000L, clampInitialBitrateBps(0L))
-        assertEquals(1_800_000L, clampInitialBitrateBps(400_000L))
-        assertEquals(700_000L, clampInitialBitrateBps(600_000L))
-        assertEquals(1_500_000L, clampInitialBitrateBps(1_500_000L))
-        assertEquals(2_500_000L, clampInitialBitrateBps(80_000_000L))
+    fun clampInitialBitrateBpsStartsHighEnoughForFullHdAndAllows60Mbps() {
+        assertEquals(8_000_000L, clampInitialBitrateBps(0L))
+        assertEquals(8_000_000L, clampInitialBitrateBps(400_000L))
+        assertEquals(1_500_000L, clampInitialBitrateBps(600_000L))
+        assertEquals(12_000_000L, clampInitialBitrateBps(12_000_000L))
+        assertEquals(60_000_000L, clampInitialBitrateBps(80_000_000L))
+    }
+
+    @Test
+    fun shouldRecoverAutoCapReleasesCapAfterSustainedHighBandwidth() {
+        assertFalse(shouldRecoverAutoCap(currentCap = 0, bitrateBps = 20_000_000L, elapsedSinceCapMs = 60_000L))
+        assertFalse(shouldRecoverAutoCap(currentCap = 720, bitrateBps = 10_000_000L, elapsedSinceCapMs = 15_000L))
+        assertFalse(shouldRecoverAutoCap(currentCap = 720, bitrateBps = 4_000_000L, elapsedSinceCapMs = 45_000L))
+        assertTrue(shouldRecoverAutoCap(currentCap = 720, bitrateBps = 6_000_000L, elapsedSinceCapMs = 35_000L))
+        assertFalse(shouldRecoverAutoCap(currentCap = 1080, bitrateBps = 8_000_000L, elapsedSinceCapMs = 40_000L))
+        assertTrue(shouldRecoverAutoCap(currentCap = 1080, bitrateBps = 11_000_000L, elapsedSinceCapMs = 40_000L))
+        assertTrue(shouldRecoverAutoCap(currentCap = 1440, bitrateBps = 19_000_000L, elapsedSinceCapMs = 40_000L))
     }
 }
