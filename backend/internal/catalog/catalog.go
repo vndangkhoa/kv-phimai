@@ -240,6 +240,9 @@ func (c *Catalog) loadAll() {
 			c.Playlists = extra.Playlists
 		}
 	}
+	// Merge built-in curated Vietnamese AI channels + runtime-discovered channels
+	// so persistent Docker/NAS volumes also receive newly added channels.
+	c.mergeCuratedAndRuntimeChannelsLocked()
 
 	// 1b. Load dead-runtime.json (videos discovered at runtime to be Private/404)
 	if raw, err := os.ReadFile(filepath.Join(c.DataDir, "dead-runtime.json")); err == nil {
@@ -305,6 +308,7 @@ func (c *Catalog) loadAll() {
 
 	// 4b. Load persisted auto-crawled AI videos & short dramas
 	c.loadCrawledFilmsFile(filmMap, filepath.Join(c.DataDir, "crawled-films.json"))
+	c.mergeSeedCrawledFilmsLocked(filmMap)
 
 	// Build sorted slice (by Rank DESC for newest first)
 	c.Films = make([]models.Film, 0, len(filmMap))

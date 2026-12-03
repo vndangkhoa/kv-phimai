@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"phimai-backend/internal/kvtube"
@@ -46,6 +47,144 @@ type CrawlerStatus struct {
 	RecentFilms  []models.Film `json:"recentFilms"`
 }
 
+var curatedVietnameseAIChannels = map[string]string{
+	"Vũ Trụ Phim AI":               "UCqBLmB78yE9AuhWDQfZh2NQ",
+	"Chow AI Phim":                 "UCwHo-Vq6y4FcPwy73vxyN-A",
+	"Phim Cuốn AI":                 "UCvDyaE2oAsAkKC9272n0QxA",
+	"Ahihi Phim AI":                "UCB2ZgCC3o44hVhOzD0y2UMA",
+	"MiMi AI | Phim AI & Quốc Mạn": "UCfKnThbsPB9hIewjm45qmJA",
+	"THỎ SUB – PHIM AI VIETSUB":    "UC4O_QSlWy2sgvAW_XV9WREg",
+	"Phim Ngắn AIGC":               "UCaZkewf7wTDA7iFh89nLLlQ",
+	"Tập sự phim ngắn AI":          "UC3MUTcLV9-q0X9IripP_GBA",
+	"CỘNG ĐỒNG PHIM AI VIỆT NAM":   "UCjUeU5HdIB6ftoN7uQJFEGw",
+	"Mọt Phim AIVN":                "UCOEREv_hGjsXXCLHHaXzATQ",
+	"Phim AI Lồng Tiếng":           "UCdXQRsaF8nYfAvYnCcQXYyQ",
+	"Ghiền Phim AI":                "UCPNh_tuoSD3LUswJ8H_KejA",
+	"AI Phim":                      "UCOVwxPjlO5orJL15hKB5b0A",
+	"Cô Út Review - Audio":         "UCDv_6mFXVZ_7g0wo60VOakg",
+	"TPhạm AI":                     "UC4xe4vHwdXL_4T2ecFhb62w",
+	"Biển Phim AI":                 "UCwnNRT9pLefJlSwrCH5qZyg",
+	"Review Phim AI":               "UCTJIcd7VkuBhyXcl5mc5Ogw",
+	"Reviuu Phim AI":               "UCJJ-VGVkgxf0T2vLPjbs5bg",
+	"AI Phim Reviuu":               "UCJZn-27YuYUEziEuwEIlIKw",
+	"Phim AI Vietsub":              "UCcj4MSd-9TF7sVMgIe4xwqA",
+	"AI Tu Tiên Phim":              "UCtWYIglL2bCU9zW0snBrXPQ",
+	"Elan (PhimAi)":                "UCJCFhL-9K7Rynzpq8a8yCsQ",
+	"Phim Ngắn AI 2026":            "UCWVDoxj8IKVKZntzhPMY7KA",
+	"Phim AI TQ":                   "UCNwZXJf3dUXdwhHEhnwtCLQ",
+	"Mê Phim AI":                   "UCQSvgBLUBwBOwdq83dTMksQ",
+	"MEOW REVIEW PHIM A.I":         "UCUC1CFeZLRC4XqCEpFanW_Q",
+	"AI vietsub":                   "UCA5dv3HrSAwn0YW0K2cBysA",
+	"Cổ Trang AI":                  "UCuOUAQBzd-4gTOkXPTX-zkA",
+	"AI Hoạ Sử Việt":               "UC4IxIeL7LZbuVPDwho0-p-g",
+	"Khởi Nguồn Việt Nam AI":       "UCzyRykXo-PvSRQaeolm9xww",
+	"Hồn Thiêng Sử Việt":           "UC5ZBp6zmwQtU80EK2US5wdw",
+	"Việt Sử Ký AI":                "UCio0nZUXPW_UD641P22ZD7w",
+	"VIỆT NAM AI FILM":             "UCUpsy-s2uxtV3B2qpnRsKdw",
+	"Huyền Sử Việt":                "UCCwlRR9YL8X3W-Dtcyv6vwA",
+	"iPhim TV":                     "UCJFQHIPc2KfHVY3Fp08g11A",
+	"KÝ ỨC TƯƠNG LAI":              "UCexxbYT0VtrnfCV2dUsuJtA",
+	"Ngụy Khi Sương Review1":       "UCo1_bRaloJgEFb4sqQ7ztHg",
+	"Bé Xinh Review":               "UCIAlcaJ8sJ49FovZWO-ZaWA",
+	"Nâu Review Phim":              "UCZEwVlZsAYVCcCpE_cWuBpA",
+	"Động Mạt Thế":                 "UCi6RDwwIcg6fGa3vvsG9svQ",
+	"BẠCH LONG ĐẠO HỮU":            "UCF14vTyOcMAn05oTGyl52hw",
+	"CibiiSub":                     "UCoDbjVH_qTL7EvtEkTNpEzw",
+	"Biết Ơn Review":               "UCEChf_viRNBG654O78kDVWg",
+	"Mễ Lạc Review":                "UCP0FzR9sme0lqUrM3OL_GIQ",
+	"Giấc Mộng Tu Tiên":            "UCOQHUfdEJ4cgF_vDNzXMwWg",
+	"Thảo Lác":                     "UCT6QDt-BndIHyzL_E5eza2Q",
+	"Hệ Thống Khai Cục":            "UCUqaMFahNOiMplN4fPQlFPw",
+	"BéMy Vietsubb":                "UCVYIevVwh50MR7uU2N-_ZQQ",
+	"Huyền Sư Tiểu Muội":           "UCitGIROZ_grgO-ki_GZHs2A",
+	"Tiểu Yến Review":              "UCeHowEuU0mTiiMMAzEHQokg",
+}
+
+func (c *Catalog) mergeCuratedAndRuntimeChannelsLocked() {
+	existingUCs := make(map[string]bool, len(c.ChannelIDs)+len(curatedVietnameseAIChannels))
+	for _, uc := range c.ChannelIDs {
+		if strings.HasPrefix(uc, "UC") {
+			existingUCs[uc] = true
+		}
+	}
+	for name, uc := range curatedVietnameseAIChannels {
+		if c.ChannelIDs[name] == "" && !existingUCs[uc] {
+			c.ChannelIDs[name] = uc
+			existingUCs[uc] = true
+		}
+	}
+	if raw, err := os.ReadFile(filepath.Join(c.DataDir, "channels-runtime.json")); err == nil {
+		var rt map[string]string
+		if json.Unmarshal(raw, &rt) == nil {
+			for name, uc := range rt {
+				name = strings.TrimSpace(name)
+				uc = strings.TrimSpace(uc)
+				if name != "" && strings.HasPrefix(uc, "UC") && c.ChannelIDs[name] == "" && !existingUCs[uc] {
+					c.ChannelIDs[name] = uc
+					existingUCs[uc] = true
+				}
+			}
+		}
+	}
+}
+
+func (c *Catalog) registerDiscoveredChannels(discovered map[string]string) {
+	if len(discovered) == 0 {
+		return
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	runtimePath := filepath.Join(c.DataDir, "channels-runtime.json")
+	rt := make(map[string]string)
+	if raw, err := os.ReadFile(runtimePath); err == nil {
+		_ = json.Unmarshal(raw, &rt)
+	}
+	if len(rt) >= 500 {
+		return
+	}
+
+	existingUCs := make(map[string]bool, len(c.ChannelIDs))
+	for _, uc := range c.ChannelIDs {
+		if strings.HasPrefix(uc, "UC") {
+			existingUCs[uc] = true
+		}
+	}
+
+	changed := false
+	for name, uc := range discovered {
+		name = strings.TrimSpace(name)
+		uc = strings.TrimSpace(uc)
+		if name == "" || !strings.HasPrefix(uc, "UC") {
+			continue
+		}
+		if c.ChannelIDs[name] != "" || existingUCs[uc] {
+			continue
+		}
+		if len(rt) >= 500 {
+			break
+		}
+		c.ChannelIDs[name] = uc
+		rt[name] = uc
+		existingUCs[uc] = true
+		changed = true
+	}
+
+	if !changed {
+		return
+	}
+
+	if b, err := json.MarshalIndent(rt, "", "  "); err == nil {
+		tmpPath := runtimePath + ".tmp"
+		if os.WriteFile(tmpPath, b, 0644) == nil {
+			_ = os.Rename(tmpPath, runtimePath)
+		} else {
+			_ = os.WriteFile(runtimePath, b, 0644)
+		}
+	}
+}
+
 var aiDiscoveryQueries = []struct {
 	Query      string
 	SortByDate bool
@@ -59,6 +198,12 @@ var aiDiscoveryQueries = []struct {
 	{Query: "Phim AI kinh dị hệ thống sinh tồn", SortByDate: true, DefaultCat: "kinhdi"},
 	{Query: "AI short film Sora Runway Veo Kling", SortByDate: true, DefaultCat: "scifi"},
 	{Query: "Phim AI cổ trang xuyên không trọng sinh full", SortByDate: true, DefaultCat: "trung"},
+	{Query: "Phim AI Việt Nam full trọn bộ", SortByDate: true, DefaultCat: "vietnam"},
+	{Query: "Phim ngắn AI Việt Nam mới nhất", SortByDate: true, DefaultCat: "vietnam"},
+	{Query: "Phim sử Việt AI lịch sử Việt Nam full", SortByDate: true, DefaultCat: "vietnam"},
+	{Query: "Phim cổ tích Việt Nam AI hoạt hình full", SortByDate: true, DefaultCat: "vietnam"},
+	{Query: "Phim hoạt hình 3D AI thuyết minh full", SortByDate: true, DefaultCat: "hoathinh"},
+	{Query: "Phim AI tận thế mạt thế sinh tồn full", SortByDate: true, DefaultCat: "kinhdi"},
 }
 
 func (c *Catalog) loadCrawledFilmsFile(filmMap map[string]models.Film, path string) {
@@ -104,6 +249,70 @@ func (c *Catalog) loadCrawledFilmsFile(filmMap map[string]models.Film, path stri
 		return recent[i].Rank > recent[j].Rank
 	})
 	c.TotalCrawled = len(c.CrawledIDs)
+	if len(recent) > 12 {
+		recent = recent[:12]
+	}
+	c.RecentCrawled = recent
+}
+
+// mergeSeedCrawledFilmsLocked merges any newly seeded films bundled in ../seed-data/crawled-films.json
+// that are not yet present in a persistent volume's DataDir catalog.
+func (c *Catalog) mergeSeedCrawledFilmsLocked(filmMap map[string]models.Film) {
+	cleanData := filepath.Clean(c.DataDir)
+	activePath := filepath.Join(cleanData, "crawled-films.json")
+	seedPath := filepath.Join(filepath.Dir(cleanData), "seed-data", "crawled-films.json")
+	if seedPath == activePath {
+		return
+	}
+	raw, err := os.ReadFile(seedPath)
+	if err != nil {
+		return
+	}
+	var seedList []models.Film
+	if err := json.Unmarshal(raw, &seedList); err != nil || len(seedList) == 0 {
+		return
+	}
+
+	// Preserve relative oldest-to-newest ordering from seed-data when allocating fresh ranks
+	sort.Slice(seedList, func(i, j int) bool {
+		return seedList[i].Rank < seedList[j].Rank
+	})
+
+	maxRank := c.BaseMaxRank
+	for _, f := range filmMap {
+		if f.Rank > maxRank {
+			maxRank = f.Rank
+		}
+	}
+
+	merged := 0
+	for _, f := range seedList {
+		if f.ID == "" || c.DeadIDs[f.ID] || isBlockedSeriesTitle(f.Title) {
+			continue
+		}
+		if _, exists := filmMap[f.ID]; exists {
+			continue
+		}
+		maxRank++
+		f.Rank = maxRank
+		c.CrawledIDs[f.ID] = true
+		filmMap[f.ID] = f
+		merged++
+	}
+	if merged == 0 {
+		return
+	}
+
+	c.TotalCrawled = len(c.CrawledIDs)
+	recent := make([]models.Film, 0, len(c.CrawledIDs))
+	for id := range c.CrawledIDs {
+		if f, ok := filmMap[id]; ok {
+			recent = append(recent, f)
+		}
+	}
+	sort.Slice(recent, func(i, j int) bool {
+		return recent[i].Rank > recent[j].Rank
+	})
 	if len(recent) > 12 {
 		recent = recent[:12]
 	}
@@ -271,8 +480,8 @@ func classifyCrawledVideo(item kvtube.CrawledVideoItem, defaultCat string, isTru
 	if len(id) < 6 || title == "" || isBlockedSeriesTitle(title) {
 		return models.Film{}, false
 	}
-	// Require concrete duration between 60s and 5h (skip empty/live 0s and tiny Shorts < 60s)
-	if item.LengthSeconds < 60 || item.LengthSeconds > 18000 {
+	// Require concrete duration between 60s and 8h (skip empty/live 0s and tiny Shorts < 60s)
+	if item.LengthSeconds < 60 || item.LengthSeconds > 28800 {
 		return models.Film{}, false
 	}
 
@@ -280,7 +489,9 @@ func classifyCrawledVideo(item kvtube.CrawledVideoItem, defaultCat string, isTru
 	if !isTrustedChannel {
 		// Ensure candidate from generic search actually looks like AI video / short drama / anime / phim
 		relevant := containsAny(normAll,
-			"phim ai", "ai film", "short drama", "phim ngan", "thuyet minh",
+			"phim ai", "ai film", "phim ai viet nam", "aigc", "short drama", "phim ngan", "thuyet minh",
+			"su viet", "viet su", "co tich viet nam", "lich su viet nam", "truyen thuyet viet nam",
+			"phim 3d", "phim hoat hinh",
 			"tu tien", "tien hiep", "huyen huyen", "xuyen khong", "trong sinh",
 			"tong tai", "he thong", "mat the", "co trang", "hoat hinh",
 			"sora", "runway", "kling", "veo", "vietsub", "review phim",
@@ -295,7 +506,12 @@ func classifyCrawledVideo(item kvtube.CrawledVideoItem, defaultCat string, isTru
 		cat = "dai"
 	}
 	switch {
-	case containsAny(normAll, "su viet", "lich su viet", "phim viet"):
+	case containsAny(normAll,
+		"su viet", "viet su", "lich su viet", "phim viet", "co tich viet", "truyen thuyet viet",
+		"dai viet", "van lang", "au lac", "mien tay", "tay bac",
+		"lac long quan", "an duong vuong", "thach sanh", "hai ba trung",
+		"tran hung dao", "quang trung", "dien bien phu",
+	):
 		cat = "vietnam"
 	case containsAny(normAll, "kinh di", "ma am", "quy di", "am anh", "zombie", "mat the"):
 		cat = "kinhdi"
@@ -315,8 +531,6 @@ func classifyCrawledVideo(item kvtube.CrawledVideoItem, defaultCat string, isTru
 
 	tool := "AI"
 	switch {
-	case containsAny(normAll, "short drama", "tong tai", "phim ngan"):
-		tool = "Short Drama"
 	case strings.Contains(normAll, "veo"):
 		tool = "Veo"
 	case strings.Contains(normAll, "sora"):
@@ -325,6 +539,12 @@ func classifyCrawledVideo(item kvtube.CrawledVideoItem, defaultCat string, isTru
 		tool = "Runway"
 	case strings.Contains(normAll, "kling"):
 		tool = "Kling"
+	case strings.Contains(normAll, "hailuo"):
+		tool = "Hailuo"
+	case containsAny(normAll, "phim ai", "ai film", "aigc"):
+		tool = "AI"
+	case containsAny(normAll, "short drama", "tong tai", "phim ngan"):
+		tool = "Short Drama"
 	}
 
 	var tags []string
@@ -708,20 +928,28 @@ func (c *Catalog) RunCrawlCycle(ctx context.Context, kvt *kvtube.Service, maxQue
 	cycle := c.CrawlCycleCount
 	c.CrawlCycleCount++
 
-	// Snapshot rotating channel IDs so we don't hold lock during network calls
+	// Snapshot rotating channel IDs (deduped by AuthorID) so we don't hold lock during network calls
 	type chTarget struct {
 		Name     string
 		AuthorID string
 	}
-	var channelTargets []chTarget
+	var allTargets []chTarget
 	for name, aid := range c.ChannelIDs {
 		if strings.HasPrefix(aid, "UC") {
-			channelTargets = append(channelTargets, chTarget{Name: name, AuthorID: aid})
+			allTargets = append(allTargets, chTarget{Name: name, AuthorID: aid})
 		}
 	}
-	sort.Slice(channelTargets, func(i, j int) bool {
-		return channelTargets[i].Name < channelTargets[j].Name
+	sort.Slice(allTargets, func(i, j int) bool {
+		return allTargets[i].Name < allTargets[j].Name
 	})
+	var channelTargets []chTarget
+	seenTargetUC := make(map[string]bool, len(allTargets))
+	for _, t := range allTargets {
+		if !seenTargetUC[t.AuthorID] {
+			seenTargetUC[t.AuthorID] = true
+			channelTargets = append(channelTargets, t)
+		}
+	}
 	c.mu.Unlock()
 
 	defer func() {
@@ -738,6 +966,7 @@ func (c *Catalog) RunCrawlCycle(ctx context.Context, kvt *kvtube.Service, maxQue
 	var candidates []models.Film
 	seenCand := make(map[string]bool)
 	var errMsgs []string
+	discoveredChannels := make(map[string]string)
 
 	// 1. Search queries for latest released AI videos & short dramas
 	nQueries := len(aiDiscoveryQueries)
@@ -763,39 +992,76 @@ func (c *Catalog) RunCrawlCycle(ctx context.Context, kvt *kvtube.Service, maxQue
 			}
 			seenCand[raw.VideoID] = true
 			candidates = append(candidates, film)
+
+			chName := strings.TrimSpace(raw.Channel)
+			if chName != "" && strings.HasPrefix(raw.AuthorID, "UC") && !seenTargetUC[raw.AuthorID] {
+				normSig := ViNorm(chName + " " + raw.Title)
+				if containsAny(normSig, "phim ai", "ai film", "aigc", "su viet", "hoat hinh ai", "co trang ai", "tu tien") {
+					discoveredChannels[chName] = raw.AuthorID
+					seenTargetUC[raw.AuthorID] = true
+				}
+			}
 		}
 	}
 
-	// 2. Check a rotating slice of known AI film channels for newly uploaded releases
+	if len(discoveredChannels) > 0 {
+		c.registerDiscoveredChannels(discoveredChannels)
+	}
+
+	// 2. Check a rotating slice of known AI film channels with bounded concurrency
 	chCount := len(channelTargets)
 	if chCount > 0 {
-		chBatch := 4
+		chBatch := 12
 		if chCount < chBatch {
 			chBatch = chCount
 		}
+		batchTargets := make([]chTarget, 0, chBatch)
 		for i := 0; i < chBatch; i++ {
+			batchTargets = append(batchTargets, channelTargets[(cycle*chBatch+i)%chCount])
+		}
+
+		sem := make(chan struct{}, 4)
+		var wg sync.WaitGroup
+		var candMu sync.Mutex
+
+		for _, target := range batchTargets {
 			if ctx.Err() != nil {
 				break
 			}
-			t := channelTargets[(cycle*chBatch+i)%chCount]
-			chCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
-			rawItems, err := kvt.FetchChannelLatestVideos(chCtx, t.AuthorID, t.Name)
-			cancel()
-			if err != nil {
-				continue
-			}
-			for _, raw := range rawItems {
-				if seenCand[raw.VideoID] {
-					continue
+			t := target
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				select {
+				case sem <- struct{}{}:
+				case <-ctx.Done():
+					return
 				}
-				film, ok := classifyCrawledVideo(raw, "dai", true)
-				if !ok {
-					continue
+				defer func() { <-sem }()
+
+				chCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+				rawItems, err := kvt.FetchChannelLatestVideos(chCtx, t.AuthorID, t.Name)
+				cancel()
+				if err != nil || len(rawItems) == 0 {
+					return
 				}
-				seenCand[raw.VideoID] = true
-				candidates = append(candidates, film)
-			}
+
+				candMu.Lock()
+				for _, raw := range rawItems {
+					if seenCand[raw.VideoID] {
+						continue
+					}
+					film, ok := classifyCrawledVideo(raw, "dai", true)
+					if !ok {
+						continue
+					}
+					seenCand[raw.VideoID] = true
+					candidates = append(candidates, film)
+				}
+				candMu.Unlock()
+			}()
 		}
+		wg.Wait()
 	}
 
 	c.mu.Lock()
