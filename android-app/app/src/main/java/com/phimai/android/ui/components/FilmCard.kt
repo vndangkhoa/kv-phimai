@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,11 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,9 +73,6 @@ fun FilmCard(
             PhimAiUtils.getEpisodeInfo(film.title, film.channel).baseTitle.ifBlank { film.title }
         } else film.title
     }
-    val firstTool = remember(film.tool) {
-        film.tool.split('•').firstOrNull()?.trim().orEmpty().ifBlank { "AI" }
-    }
     val thumbUrl = remember(film.id, film.thumbnailUrl, serverUrl) {
         PhimAiUtils.resolveServerUrl(
             serverUrl,
@@ -84,189 +80,179 @@ fun FilmCard(
         )
     }
     val isFresh = "moi-nhat" in film.tags || film.rank > 9258
+    val cardShape = RoundedCornerShape(CinemaRadius.container)
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        // Stacked deck effect when multi-episode series is collapsed into one card
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (episodes != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                        .background(palette.gold.copy(alpha = 0.25f))
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                        .background(palette.slateRaised)
-                        .border(0.5.dp, palette.border, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                )
-            }
-
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .appleHoverHighlight(cardShape)
+    ) {
+        // Subtle deck lines behind multi-episode series
+        if (episodes != null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(CinemaRadius.container))
+                    .padding(horizontal = 18.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                    .background(palette.gold.copy(alpha = 0.28f))
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 9.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                     .background(palette.slateRaised)
-                    .border(1.dp, palette.border, RoundedCornerShape(CinemaRadius.container))
-                    .clickable { onFilmClick(film) }
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_phimai_logo),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(42.dp)
-                        .align(Alignment.Center)
-                        .alpha(0.28f)
-                )
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(thumbUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = film.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+            )
+        }
 
-                // Top-left: MỚI + AI Tool pill
-                Row(
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(cardShape)
+                .background(palette.slateRaised)
+                .border(0.5.dp, palette.border, cardShape)
+                .clickable { onFilmClick(film) }
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_phimai_logo),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(44.dp)
+                    .align(Alignment.Center)
+                    .alpha(0.24f)
+            )
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(thumbUrl)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = film.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            // Soft bottom scrim for pill legibility over bright posters
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f))
+                        )
+                    )
+            )
+
+            // Top-left: Single MỚI badge when fresh (avoid noisy multi-badge clutter)
+            if (isFresh) {
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(palette.crimson)
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
-                    if (isFresh) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(palette.crimson)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "MỚI",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.4.sp
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(palette.obsidian.copy(alpha = 0.86f))
-                            .border(1.dp, palette.gold.copy(alpha = 0.30f), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = firstTool,
-                            color = palette.gold,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                    Text(
+                        text = "MỚI",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            // Top-right: 44dp hit target Clear-Glass bookmark orb
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(44.dp)
+                    .clickable { onToggleSave(film) },
+                contentAlignment = Alignment.Center
+            ) {
+                AppleGlassSurface(
+                    variant = GlassVariant.Clear,
+                    shape = CircleShape,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                            contentDescription = if (isSaved) "Bỏ lưu" else "Lưu xem sau",
+                            tint = if (isSaved) palette.gold else Color.White,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
+            }
 
-                // Top-right: Save bookmark button
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(palette.obsidian.copy(alpha = 0.78f))
-                        .border(1.dp, palette.border, CircleShape)
-                        .clickable { onToggleSave(film) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = if (isSaved) "Bỏ lưu" else "Lưu xem sau",
-                        tint = if (isSaved) palette.gold else palette.ivory,
-                        modifier = Modifier.size(16.dp)
-                    )
+            // Bottom-right: Combined concise badge ("N tập • dur" or "dur")
+            val bottomBadge = remember(episodes, film.dur) {
+                when {
+                    episodes != null && film.dur.isNotBlank() -> "${episodes.size} tập • ${film.dur}"
+                    episodes != null -> "${episodes.size} tập"
+                    else -> film.dur
                 }
-
-                // Bottom-left: Stacked series episode count badge
-                if (episodes != null) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 8.dp, bottom = 8.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(palette.obsidian.copy(alpha = 0.88f))
-                            .border(1.dp, palette.gold.copy(alpha = 0.35f), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
+            }
+            if (bottomBadge.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (episodes != null) {
                         Icon(
                             imageVector = Icons.Filled.Layers,
                             contentDescription = null,
                             tint = palette.gold,
                             modifier = Modifier.size(12.dp)
                         )
-                        Text(
-                            text = "${episodes.size} tập",
-                            color = palette.gold,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
+                    Text(
+                        text = bottomBadge,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
+            }
 
-                // Bottom-right: Duration badge
-                if (film.dur.isNotBlank()) {
+            if (progressFraction != null && progressFraction > 0.02f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .align(Alignment.BottomStart)
+                        .background(Color.White.copy(alpha = 0.28f))
+                ) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(palette.obsidian.copy(alpha = 0.88f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = film.dur,
-                            color = palette.ivory,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                // Bottom playback progress bar
-                if (progressFraction != null && progressFraction > 0.02f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .align(Alignment.BottomStart)
-                            .background(Color.White.copy(alpha = 0.25f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
-                                .fillMaxHeight()
-                                .background(palette.crimson)
-                        )
-                    }
+                            .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(palette.crimson)
+                    )
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Metadata Row
+        // Clean Apple TV+ editorial metadata
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,7 +262,7 @@ fun FilmCard(
         ) {
             ChannelInitialAvatar(
                 name = film.channel.ifBlank { "PhimAI" },
-                size = 36.dp,
+                size = 34.dp,
                 modifier = Modifier.clickable {
                     if (film.channel.isNotBlank()) onChannelClick(film.channel)
                 }
@@ -286,7 +272,7 @@ fun FilmCard(
                 Text(
                     text = displayTitle,
                     color = palette.ivory,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.sp,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
@@ -306,7 +292,8 @@ fun FilmCard(
                     Text(
                         text = film.channel.ifBlank { "PhimAI" },
                         color = palette.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -316,90 +303,70 @@ fun FilmCard(
                         tint = palette.gold,
                         modifier = Modifier.size(13.dp)
                     )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.padding(top = 2.dp)
-                ) {
-                    Text(
-                        text = PhimAiUtils.formatViewsVN(film.views),
-                        color = palette.textMuted,
-                        fontSize = 11.5.sp,
-                        maxLines = 1
-                    )
-                    Text("•", color = palette.textDisabled, fontSize = 11.sp)
                     val secondMeta = if (episodes != null) {
                         val firstEp = PhimAiUtils.getEpisodeNumber(episodes.first().title)
                         val lastEp = PhimAiUtils.getEpisodeNumber(episodes.last().title)
-                        if (firstEp != null && lastEp != null && lastEp != firstEp) {
-                            "Tập $firstEp–$lastEp"
-                        } else "${episodes.size} tập"
+                        if (firstEp != null && lastEp != null && lastEp != firstEp) "Tập $firstEp–$lastEp"
+                        else "${episodes.size} tập"
                     } else {
-                        PhimAiUtils.catLabel(film.cat)
+                        PhimAiUtils.formatViewsVN(film.views)
                     }
-                    Text(
-                        text = secondMeta,
-                        color = palette.textMuted,
-                        fontSize = 11.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (film.rank > 0) {
-                        Text("•", color = palette.textDisabled, fontSize = 11.sp)
+                    if (secondMeta.isNotBlank()) {
+                        Text("•", color = palette.textDisabled, fontSize = 12.sp)
                         Text(
-                            text = "#${film.rank}",
-                            color = palette.gold,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.SemiBold,
+                            text = secondMeta,
+                            color = palette.textMuted,
+                            fontSize = 12.5.sp,
                             maxLines = 1,
-                            softWrap = false
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                 }
 
-                // Stacked Episode Quick-Chips
                 if (episodes != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(top = 6.dp),
+                            .padding(top = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         episodes.take(MAX_EP_CHIPS).forEachIndexed { idx, ep ->
                             val epNum = PhimAiUtils.getEpisodeNumber(ep.title) ?: (idx + 1)
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = palette.slateRaised,
-                                border = BorderStroke(1.dp, palette.border),
-                                modifier = Modifier.clickable { onFilmClick(ep) }
+                                border = BorderStroke(0.5.dp, palette.border),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .appleHoverHighlight(RoundedCornerShape(8.dp))
+                                    .clickable { onFilmClick(ep) }
                             ) {
                                 Text(
                                     text = "Tập $epNum",
                                     color = palette.textSecondary,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
                         }
                         if (episodes.size > MAX_EP_CHIPS) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = palette.goldMuted,
-                                border = BorderStroke(1.dp, palette.gold.copy(alpha = 0.35f)),
-                                modifier = Modifier.clickable { onFilmClick(episodes[MAX_EP_CHIPS]) }
+                                border = BorderStroke(0.5.dp, palette.gold.copy(alpha = 0.4f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onFilmClick(episodes[MAX_EP_CHIPS]) }
                             ) {
                                 Text(
                                     text = "+${episodes.size - MAX_EP_CHIPS}",
                                     color = palette.gold,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
                         }

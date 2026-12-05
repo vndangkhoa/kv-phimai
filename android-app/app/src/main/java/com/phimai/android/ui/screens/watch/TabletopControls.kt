@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.phimai.android.ui.components.AppleGlassSurface
+import com.phimai.android.ui.components.GlassVariant
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -109,10 +112,11 @@ fun TabletopVideoControls(
     val sliderFraction = if (isScrubbing) scrubFraction else liveFraction
     val displayPos = if (isScrubbing) (scrubFraction * duration).toLong() else currentPosition
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = palette.slate
+    AppleGlassSurface(
+        variant = GlassVariant.Regular,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shadowElevation = 18.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
@@ -197,27 +201,33 @@ fun TabletopVideoControls(
                     }, modifier = Modifier.size(52.dp)) {
                         Icon(Icons.Filled.Replay10, contentDescription = "-10s", tint = palette.ivory, modifier = Modifier.size(34.dp))
                     }
-                    IconButton(onClick = {
-                        if (isEnded) {
-                            player.seekTo(0L)
-                            player.play()
-                            isEnded = false
-                        } else if (isPlaying) {
-                            player.pause()
-                        } else {
-                            player.play()
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.goldMuted,
+                        modifier = Modifier.size(70.dp)
+                    ) {
+                        IconButton(onClick = {
+                            if (isEnded) {
+                                player.seekTo(0L)
+                                player.play()
+                                isEnded = false
+                            } else if (isPlaying) {
+                                player.pause()
+                            } else {
+                                player.play()
+                            }
+                        }) {
+                            Icon(
+                                imageVector = when {
+                                    isEnded -> Icons.Filled.Replay
+                                    isPlaying -> Icons.Filled.Pause
+                                    else -> Icons.Filled.PlayArrow
+                                },
+                                contentDescription = if (isPlaying) "Tạm dừng" else "Phát",
+                                tint = palette.gold,
+                                modifier = Modifier.size(44.dp)
+                            )
                         }
-                    }, modifier = Modifier.size(72.dp)) {
-                        Icon(
-                            imageVector = when {
-                                isEnded -> Icons.Filled.Replay
-                                isPlaying -> Icons.Filled.Pause
-                                else -> Icons.Filled.PlayArrow
-                            },
-                            contentDescription = if (isPlaying) "Tạm dừng" else "Phát",
-                            tint = palette.gold,
-                            modifier = Modifier.size(52.dp)
-                        )
                     }
                     IconButton(onClick = {
                         val maxDur = player.duration.coerceAtLeast(1L)

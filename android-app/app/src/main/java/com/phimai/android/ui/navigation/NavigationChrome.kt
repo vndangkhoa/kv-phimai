@@ -1,16 +1,20 @@
 package com.phimai.android.ui.navigation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -18,27 +22,37 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.MovieFilter
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -46,11 +60,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.phimai.android.data.util.PhimAiUtils
+import com.phimai.android.ui.components.AppleGlassSurface
+import com.phimai.android.ui.components.AppleInsetDivider
+import com.phimai.android.ui.components.DesktopSidebarWidthDp
+import com.phimai.android.ui.components.GlassVariant
+import com.phimai.android.ui.components.PhimAiLogo
+import com.phimai.android.ui.components.VerticalRailWidthDp
+import com.phimai.android.ui.components.appleHoverHighlight
 import com.phimai.android.ui.theme.CinemaRadius
 import com.phimai.android.ui.theme.cinema
 
@@ -69,7 +93,7 @@ val topLevelTabs = listOf(
     TopLevelTab(Screen.Settings.route, "Cài đặt", Icons.Filled.Settings, Icons.Outlined.Settings)
 )
 
-private fun handleNavTabClick(
+internal fun handleNavTabClick(
     navController: NavController,
     route: String,
     currentRoute: String?,
@@ -88,50 +112,15 @@ private fun handleNavTabClick(
     }
 }
 
-@Composable
-private fun NavItemVisual(
-    tab: TopLevelTab,
-    selected: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val palette = cinema
-    val fgColor = if (selected) palette.gold else palette.textSecondary
-    val icon = if (selected) tab.selectedIcon else tab.unselectedIcon
+private fun isTabSelected(tab: TopLevelTab, currentRoute: String?): Boolean =
+    currentRoute == tab.route ||
+        (tab.route == Screen.Channels.route && currentRoute?.startsWith("channel/") == true)
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = modifier
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(CinemaRadius.element))
-                .background(if (selected) palette.goldMuted else Color.Transparent)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = tab.label,
-                tint = fgColor,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = tab.label,
-            color = fgColor,
-            fontSize = 10.5.sp,
-            lineHeight = 13.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
+/**
+ * iOS & Foldable Portrait floating Liquid Glass capsule tab bar.
+ */
 @Composable
-fun BottomNavBar(
+fun FloatingGlassBottomTabBar(
     navController: NavController,
     modifier: Modifier = Modifier,
     onTabClick: (String) -> Unit = {}
@@ -140,50 +129,84 @@ fun BottomNavBar(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.slate)
             .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        HorizontalDivider(thickness = 1.dp, color = palette.border)
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
+        AppleGlassSurface(
+            variant = GlassVariant.Regular,
+            shape = RoundedCornerShape(32.dp),
+            shadowElevation = 18.dp,
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .height(62.dp)
         ) {
             Row(
                 modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth()
-                    .heightIn(min = 58.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 topLevelTabs.forEach { tab ->
-                    val selected = currentRoute == tab.route ||
-                        (tab.route == Screen.Channels.route && currentRoute?.startsWith("channel/") == true)
-                    NavItemVisual(
-                        tab = tab,
-                        selected = selected,
+                    val selected = isTabSelected(tab, currentRoute)
+                    val fgColor = if (selected) palette.gold else palette.textSecondary
+                    val pillShape = RoundedCornerShape(24.dp)
+
+                    Box(
                         modifier = Modifier
                             .weight(1f)
+                            .height(50.dp)
+                            .clip(pillShape)
+                            .background(if (selected) palette.goldMuted else Color.Transparent)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
                                 handleNavTabClick(navController, tab.route, currentRoute, onTabClick)
-                            }
-                            .padding(vertical = 6.dp)
-                    )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label,
+                                tint = fgColor,
+                                modifier = Modifier.size(21.dp)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = tab.label,
+                                color = fgColor,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/**
+ * Foldable Landscape / iPhone Duo vertical Liquid Glass side rail preserving full vertical content height.
+ */
 @Composable
-fun AppNavigationRail(
+fun FoldableVerticalGlassRail(
     navController: NavController,
+    onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
     onTabClick: (String) -> Unit = {}
 ) {
@@ -191,35 +214,450 @@ fun AppNavigationRail(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    Row(modifier = modifier.fillMaxHeight()) {
-        NavigationRail(
-            modifier = Modifier.width(88.dp),
-            containerColor = palette.slate,
-            contentColor = palette.ivory,
-            windowInsets = WindowInsets.systemBars.only(
-                WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .windowInsetsPadding(
+                WindowInsets.systemBars.only(
+                    WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom
+                )
             )
+            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp)
+    ) {
+        AppleGlassSurface(
+            variant = GlassVariant.Regular,
+            shape = RoundedCornerShape(24.dp),
+            shadowElevation = 16.dp,
+            modifier = Modifier
+                .width((VerticalRailWidthDp - 10).dp)
+                .fillMaxHeight()
         ) {
-            Spacer(modifier = Modifier.height(14.dp))
-            topLevelTabs.forEach { tab ->
-                val selected = currentRoute == tab.route ||
-                    (tab.route == Screen.Channels.route && currentRoute?.startsWith("channel/") == true)
-                NavItemVisual(
-                    tab = tab,
-                    selected = selected,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(
+                    onClick = onSearchClick,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 66.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(palette.slateRaised)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = "Tìm kiếm",
+                        tint = palette.ivory,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    topLevelTabs.forEach { tab ->
+                        val selected = isTabSelected(tab, currentRoute)
+                        val fgColor = if (selected) palette.gold else palette.textSecondary
+                        val pillShape = RoundedCornerShape(14.dp)
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clip(pillShape)
+                                .background(if (selected) palette.goldMuted else Color.Transparent)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    handleNavTabClick(navController, tab.route, currentRoute, onTabClick)
+                                }
+                                .padding(vertical = 4.dp, horizontal = 2.dp)
                         ) {
-                            handleNavTabClick(navController, tab.route, currentRoute, onTabClick)
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label,
+                                tint = fgColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = tab.label,
+                                color = fgColor,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        .padding(vertical = 8.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * iPadOS / Tablet top floating Liquid Glass tab bar pill + sidebar toggle + trailing search action.
+ */
+@Composable
+fun TabletTopGlassBar(
+    navController: NavController,
+    isSidebarOpen: Boolean,
+    showTabPill: Boolean,
+    onToggleSidebar: () -> Unit,
+    onSearchClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onTabClick: (String) -> Unit = {}
+) {
+    val palette = cinema
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        AppleGlassSurface(
+            variant = GlassVariant.Regular,
+            shape = CircleShape,
+            shadowElevation = 12.dp,
+            modifier = Modifier.size(44.dp)
+        ) {
+            IconButton(
+                onClick = onToggleSidebar,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .appleHoverHighlight(CircleShape)
+            ) {
+                Icon(
+                    imageVector = if (isSidebarOpen) Icons.AutoMirrored.Filled.MenuOpen else Icons.Filled.Menu,
+                    contentDescription = if (isSidebarOpen) "Ẩn thanh bên" else "Hiện thanh bên",
+                    tint = palette.ivory,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
-        VerticalDivider(color = palette.border)
+
+        if (showTabPill) {
+            AppleGlassSurface(
+                variant = GlassVariant.Regular,
+                shape = RoundedCornerShape(28.dp),
+                shadowElevation = 14.dp,
+                modifier = Modifier.height(48.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    topLevelTabs.forEach { tab ->
+                        val selected = isTabSelected(tab, currentRoute)
+                        val fgColor = if (selected) palette.gold else palette.textSecondary
+                        val pillShape = RoundedCornerShape(22.dp)
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .height(40.dp)
+                                .clip(pillShape)
+                                .background(if (selected) palette.goldMuted else Color.Transparent)
+                                .appleHoverHighlight(pillShape)
+                                .clickable {
+                                    handleNavTabClick(navController, tab.route, currentRoute, onTabClick)
+                                }
+                                .padding(horizontal = 14.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label,
+                                tint = fgColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = tab.label,
+                                color = fgColor,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+
+        AppleGlassSurface(
+            variant = GlassVariant.Regular,
+            shape = CircleShape,
+            shadowElevation = 12.dp,
+            modifier = Modifier.size(44.dp)
+        ) {
+            IconButton(
+                onClick = onSearchClick,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .appleHoverHighlight(CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = "Tìm kiếm",
+                    tint = palette.ivory,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * macOS / Desktop collapsible 2-level Liquid Glass Sidebar.
+ * All navigation + categories live inside the scrollable column so nothing pins awkwardly to bottom edge.
+ */
+@Composable
+fun DesktopGlassSidebar(
+    navController: NavController,
+    onlineCount: Int,
+    onCollapseClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onTabClick: (String) -> Unit = {}
+) {
+    val palette = cinema
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val activeCategory by CategoryNav.selectedCategory.collectAsState()
+
+    Row(modifier = modifier.fillMaxHeight()) {
+        Box(
+            modifier = Modifier
+                .width(DesktopSidebarWidthDp.dp)
+                .fillMaxHeight()
+                .background(palette.glassRegularFill)
+                .windowInsetsPadding(
+                    WindowInsets.systemBars.only(
+                        WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom
+                    )
+                )
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PhimAiLogo(
+                            iconSize = 24.dp,
+                            showWordmark = true,
+                            show4KBadge = true,
+                            onlineCount = null
+                        )
+                        IconButton(
+                            onClick = onCollapseClick,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .appleHoverHighlight(CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.MenuOpen,
+                                contentDescription = "Thu gọn thanh bên",
+                                tint = palette.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.slateRaised,
+                        border = BorderStroke(0.5.dp, palette.border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .appleHoverHighlight(RoundedCornerShape(12.dp))
+                            .clickable { onSearchClick() }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = null,
+                                    tint = palette.textMuted,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Text(
+                                    text = "Tìm kiếm…",
+                                    color = palette.textMuted,
+                                    fontSize = 13.5.sp
+                                )
+                            }
+                            Text(
+                                text = "Ctrl K",
+                                color = palette.textDisabled,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(palette.slate)
+                                    .border(0.5.dp, palette.border, RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                }
+
+                item {
+                    SidebarGroupLabel("KHÁM PHÁ")
+                }
+
+                val exploreTabs = topLevelTabs.filter { it.route != Screen.Settings.route }
+                items(exploreTabs, key = { "nav_${it.route}" }) { tab ->
+                    val selected = isTabSelected(tab, currentRoute)
+                    SidebarNavRow(
+                        label = tab.label,
+                        icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                        selected = selected,
+                        onClick = { handleNavTabClick(navController, tab.route, currentRoute, onTabClick) }
+                    )
+                }
+
+                item {
+                    Spacer(Modifier.height(10.dp))
+                    AppleInsetDivider(startInset = 4.dp)
+                    Spacer(Modifier.height(10.dp))
+                    SidebarGroupLabel("THỂ LOẠI")
+                }
+
+                items(PhimAiUtils.CAT_ORDER, key = { "cat_$it" }) { cat ->
+                    val label = PhimAiUtils.CAT_LABEL[cat] ?: cat
+                    val selected = currentRoute == Screen.Home.route && activeCategory == cat
+                    SidebarNavRow(
+                        label = label,
+                        icon = Icons.Outlined.MovieFilter,
+                        selected = selected,
+                        onClick = {
+                            CategoryNav.select(cat)
+                            if (currentRoute != Screen.Home.route) {
+                                handleNavTabClick(navController, Screen.Home.route, currentRoute, onTabClick)
+                            } else {
+                                onTabClick(Screen.Home.route)
+                            }
+                        }
+                    )
+                }
+            }
+                AppleInsetDivider(startInset = 12.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    val settingsTab = topLevelTabs.first { it.route == Screen.Settings.route }
+                    val selected = isTabSelected(settingsTab, currentRoute)
+                    SidebarNavRow(
+                        label = settingsTab.label,
+                        icon = if (selected) settingsTab.selectedIcon else settingsTab.unselectedIcon,
+                        selected = selected,
+                        onClick = {
+                            handleNavTabClick(navController, settingsTab.route, currentRoute, onTabClick)
+                        }
+                    )
+                }
+            }
+        }
+        VerticalDivider(thickness = 0.5.dp, color = palette.border)
+    }
+}
+
+@Composable
+private fun SidebarGroupLabel(title: String) {
+    Text(
+        text = title,
+        color = cinema.textMuted,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+    )
+}
+
+@Composable
+private fun SidebarNavRow(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = cinema
+    val shape = RoundedCornerShape(10.dp)
+    val fgColor = if (selected) palette.gold else palette.ivory
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 42.dp)
+            .clip(shape)
+            .background(if (selected) palette.goldMuted else Color.Transparent)
+            .appleHoverHighlight(shape)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) palette.gold else palette.textSecondary,
+            modifier = Modifier.size(19.dp)
+        )
+        Text(
+            text = label,
+            color = fgColor,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

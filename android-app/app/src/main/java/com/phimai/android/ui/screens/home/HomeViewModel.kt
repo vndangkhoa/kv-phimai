@@ -6,6 +6,7 @@ import com.phimai.android.data.local.SettingsDataStore
 import com.phimai.android.data.model.Film
 import com.phimai.android.data.repository.PhimAiRepository
 import com.phimai.android.data.util.PhimAiUtils
+import com.phimai.android.ui.navigation.CategoryNav
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -72,6 +73,14 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             settings.serverUrl.collectLatest {
                 loadInitial()
+            }
+        }
+        viewModelScope.launch {
+            CategoryNav.selectedCategory.collectLatest { cat ->
+                if (_uiState.value.selectedCat != cat) {
+                    _uiState.value = _uiState.value.copy(selectedCat = cat, films = emptyList(), displayFilms = emptyList())
+                    loadInitial()
+                }
             }
         }
     }
@@ -151,6 +160,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun selectCategory(cat: String) {
+        CategoryNav.select(cat)
         if (_uiState.value.selectedCat == cat) return
         _uiState.value = _uiState.value.copy(selectedCat = cat, films = emptyList(), displayFilms = emptyList())
         loadInitial()

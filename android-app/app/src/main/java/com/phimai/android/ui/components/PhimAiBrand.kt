@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -49,7 +49,7 @@ fun PhimAiLogo(
             contentDescription = "PhimAI",
             modifier = Modifier
                 .size(iconSize)
-                .clip(RoundedCornerShape(iconSize * 0.22f))
+                .clip(RoundedCornerShape(iconSize * 0.24f))
         )
         if (showWordmark) {
             Text(
@@ -61,33 +61,37 @@ fun PhimAiLogo(
                         append("AI")
                     }
                 },
-                fontSize = (iconSize.value * 0.68f).sp,
-                letterSpacing = (-0.5).sp
+                fontSize = (iconSize.value * 0.68f).coerceAtLeast(16f).sp,
+                letterSpacing = (-0.4).sp,
+                maxLines = 1,
+                softWrap = false
             )
         }
         if (show4KBadge) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(palette.gold.copy(alpha = 0.14f))
-                    .border(1.dp, palette.gold.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(palette.goldMuted)
+                    .border(0.75.dp, palette.gold.copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "4K",
                     color = palette.gold,
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    letterSpacing = 0.4.sp
+                    letterSpacing = 0.3.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
         if (onlineCount != null && onlineCount > 0) {
             Surface(
                 shape = RoundedCornerShape(100.dp),
-                color = palette.emerald.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, palette.emerald.copy(alpha = 0.32f))
+                color = palette.emerald.copy(alpha = 0.14f),
+                border = BorderStroke(0.75.dp, palette.emerald.copy(alpha = 0.35f))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -102,10 +106,11 @@ fun PhimAiLogo(
                     )
                     Text(
                         text = "$onlineCount đang xem",
-                        color = Color(0xFF34D399),
-                        fontSize = 10.5.sp,
+                        color = palette.emerald,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -125,14 +130,18 @@ fun ChannelInitialAvatar(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(palette.slateRaised)
-            .border(1.dp, palette.borderEmphasized, CircleShape),
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(palette.surfaceTertiary, palette.slateRaised)
+                )
+            )
+            .border(0.75.dp, palette.borderEmphasized, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = initial,
             color = palette.gold,
-            fontSize = (size.value * 0.42f).sp,
+            fontSize = (size.value * 0.42f).coerceAtLeast(11f).sp,
             fontWeight = FontWeight.Bold
         )
     }

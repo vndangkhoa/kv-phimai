@@ -73,7 +73,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +87,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.phimai.android.ui.components.AppleSegmentedControl
+import androidx.compose.material3.VerticalDivider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -119,6 +127,7 @@ fun WatchScreen(
     var isTheater by rememberSaveable { mutableStateOf(false) }
     var dismissedTabletop by rememberSaveable { mutableStateOf(false) }
     var relatedFilter by rememberSaveable { mutableStateOf("all") }
+    var isTypingComment by remember { mutableStateOf(false) }
 
     LaunchedEffect(filmId) {
         viewModel.load(filmId)
@@ -219,7 +228,22 @@ fun WatchScreen(
     }
 
     if (isFullscreen) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val p = viewModel.playbackManagerRef.player
+                    when (ev.key) {
+                        Key.Spacebar -> { if (p.isPlaying) p.pause() else p.play(); true }
+                        Key.DirectionLeft -> { p.seekTo((p.currentPosition - 10_000L).coerceAtLeast(0L)); true }
+                        Key.DirectionRight -> { p.seekTo((p.currentPosition + 10_000L).coerceAtMost(p.duration.coerceAtLeast(1L))); true }
+                        Key.M -> { p.volume = if (p.volume == 0f) 1f else 0f; true }
+                        Key.F, Key.Escape -> { isFullscreen = false; true }
+                        else -> false
+                    }
+                }
+        ) {
             ExoPlayerView(
                 videoUrl = uiState.selectedUrl.orEmpty(),
                 audioUrl = uiState.audioUrl,
@@ -258,7 +282,7 @@ fun WatchScreen(
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = { viewModel.retry() },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.gold, contentColor = palette.obsidian)
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.gold, contentColor = palette.accentOnGold)
                     ) { Text("Thử lại", fontWeight = FontWeight.Bold) }
                 }
             }
@@ -346,6 +370,7 @@ fun WatchScreen(
             authorName = commentName,
             attachTimestamp = attachTimestamp,
             isPosting = uiState.isPostingComment,
+            onFocusChange = { isTypingComment = it },
             onDraftChange = { commentDraft = it },
             onNameChange = { commentName = it },
             onToggleTimestamp = { attachTimestamp = !attachTimestamp },
@@ -384,36 +409,22 @@ fun WatchScreen(
     }
 
     val relatedHeader: @Composable () -> Unit = {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        val relTabs = listOf("all" to "Tất cả", "cat" to "Cùng mục", "channel" to "Cùng kênh", "full" to "Trọn bộ")
+        val selIdx = relTabs.indexOfFirst { it.first == relatedFilter }.coerceAtLeast(0)
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
                 text = "Phim đề xuất tiếp theo",
                 color = palette.ivory,
-                fontSize = 15.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf("all" to "Tất cả", "cat" to "Cùng mục", "channel" to "Cùng kênh", "full" to "Trọn bộ").forEach { (id, label) ->
-                    val selected = relatedFilter == id
-                    Surface(
-                        shape = RoundedCornerShape(7.dp),
-                        color = if (selected) palette.gold else palette.slateRaised,
-                        border = BorderStroke(1.dp, if (selected) palette.gold else palette.border),
-                        modifier = Modifier.clickable { relatedFilter = id }
-                    ) {
-                        Text(
-                            text = label,
-                            color = if (selected) palette.obsidian else palette.textSecondary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
+            Spacer(Modifier.height(8.dp))
+            AppleSegmentedControl(
+                options = relTabs.map { it.second },
+                selectedIndex = selIdx,
+                onSelect = { idx -> relatedFilter = relTabs[idx].first },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 
@@ -436,6 +447,23 @@ fun WatchScreen(
         }
     }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { ev ->
+                if (isTypingComment || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val p = viewModel.playbackManagerRef.player
+                when (ev.key) {
+                    Key.Spacebar -> { if (p.isPlaying) p.pause() else p.play(); true }
+                    Key.DirectionLeft -> { p.seekTo((p.currentPosition - 10_000L).coerceAtLeast(0L)); true }
+                    Key.DirectionRight -> { p.seekTo((p.currentPosition + 10_000L).coerceAtMost(p.duration.coerceAtLeast(1L))); true }
+                    Key.F -> { isFullscreen = true; true }
+                    Key.T -> { if (canToggleTheater) { isTheater = !isTheater; true } else false }
+                    Key.M -> { p.volume = if (p.volume == 0f) 1f else 0f; true }
+                    else -> false
+                }
+            }
+    ) {
     when {
         windowState.isTabletop -> {
             // Foldable Half-Open Horizontal (Tabletop): unobstructed video top half, controls or list bottom half
@@ -668,11 +696,9 @@ fun WatchScreen(
                             Spacer(Modifier.width(windowState.hingeWidthDp.dp))
                         }
                         val rightMod = if (useHingeSplit) Modifier.weight(1f) else Modifier.weight(0.36f)
+                        VerticalDivider(thickness = 0.5.dp, color = palette.border)
                         Surface(
-                            modifier = rightMod
-                                .fillMaxHeight()
-                                .padding(start = 8.dp, end = 10.dp, top = 8.dp),
-                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                            modifier = rightMod.fillMaxHeight(),
                             color = palette.slate
                         ) {
                             LazyColumn(modifier = Modifier.fillMaxSize()) { relatedListItems() }
@@ -707,6 +733,7 @@ fun WatchScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -771,8 +798,8 @@ private fun FilmDetailsSection(
         Text(
             text = film.title,
             color = palette.ivory,
-            fontSize = 17.sp,
-            lineHeight = 23.sp,
+            fontSize = 19.sp,
+            lineHeight = 25.sp,
             fontWeight = FontWeight.Bold
         )
 
@@ -805,17 +832,17 @@ private fun FilmDetailsSection(
                 }
             }
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(CinemaRadius.pill),
                 color = if (isSubscribed) palette.slateRaised else palette.gold,
-                border = BorderStroke(1.dp, if (isSubscribed) palette.border else palette.gold),
+                border = BorderStroke(0.5.dp, if (isSubscribed) palette.border else palette.gold),
                 modifier = Modifier.clickable { onToggleSubscribe() }
             ) {
                 Text(
-                    text = if (isSubscribed) "Đã đăng ký" else "Đăng ký",
-                    color = if (isSubscribed) palette.textSecondary else palette.obsidian,
-                    fontSize = 12.sp,
+                    text = if (isSubscribed) "Đang theo dõi" else "Theo dõi",
+                    color = if (isSubscribed) palette.textSecondary else palette.accentOnGold,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
         }
@@ -943,18 +970,18 @@ private fun FilmDetailsSection(
                             itemsIndexed(episodes) { idx, ep ->
                                 val active = ep.id == film.id
                                 val epNum = PhimAiUtils.getEpisodeNumber(ep.title) ?: (idx + 1)
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    Surface(
+                                    shape = RoundedCornerShape(10.dp),
                                     color = if (active) palette.gold else palette.slateRaised,
-                                    border = BorderStroke(1.dp, if (active) palette.gold else palette.border),
+                                    border = BorderStroke(0.5.dp, if (active) palette.gold else palette.border),
                                     modifier = Modifier.clickable { if (!active) onSelectEpisode(ep.id) }
                                 ) {
                                     Text(
                                         text = "Tập $epNum",
-                                        color = if (active) palette.obsidian else palette.ivory,
-                                        fontSize = 12.5.sp,
+                                        color = if (active) palette.accentOnGold else palette.ivory,
+                                        fontSize = 13.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
                                     )
                                 }
                             }
@@ -969,7 +996,9 @@ private fun FilmDetailsSection(
             shape = RoundedCornerShape(CinemaRadius.container),
             color = palette.slate,
             border = BorderStroke(1.dp, palette.border),
-            modifier = Modifier.clickable { expandDesc = !expandDesc }
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expandDesc = !expandDesc }
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -1010,6 +1039,7 @@ private fun CommentsComposerSection(
     authorName: String,
     attachTimestamp: Boolean,
     isPosting: Boolean,
+    onFocusChange: (Boolean) -> Unit,
     onDraftChange: (String) -> Unit,
     onNameChange: (String) -> Unit,
     onToggleTimestamp: () -> Unit,
@@ -1029,28 +1059,32 @@ private fun CommentsComposerSection(
                 onValueChange = onNameChange,
                 placeholder = { Text("Tên của bạn", fontSize = 12.sp, color = palette.textMuted) },
                 singleLine = true,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = palette.gold,
                     unfocusedBorderColor = palette.border,
                     focusedTextColor = palette.ivory,
                     unfocusedTextColor = palette.ivory
                 ),
-                modifier = Modifier.weight(0.36f)
+                modifier = Modifier
+                    .weight(0.36f)
+                    .onFocusChanged { onFocusChange(it.isFocused) }
             )
             OutlinedTextField(
                 value = draftText,
                 onValueChange = onDraftChange,
                 placeholder = { Text("Viết bình luận...", fontSize = 12.sp, color = palette.textMuted) },
                 singleLine = true,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = palette.gold,
                     unfocusedBorderColor = palette.border,
                     focusedTextColor = palette.ivory,
                     unfocusedTextColor = palette.ivory
                 ),
-                modifier = Modifier.weight(0.64f)
+                modifier = Modifier
+                    .weight(0.64f)
+                    .onFocusChanged { onFocusChange(it.isFocused) }
             )
         }
         Row(
@@ -1110,7 +1144,7 @@ private fun CommentRow(
                         Text(
                             text = PhimAiUtils.formatClock(comment.s.toLong()),
                             color = palette.gold,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                         )

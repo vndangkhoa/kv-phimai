@@ -10,7 +10,7 @@ import java.text.Normalizer
 
 object PhimAiUtils {
 
-    const val DEFAULT_SERVER_URL = "https://phimai.khoavo.myds.me"
+    const val DEFAULT_SERVER_URL = "https://phimai.khoavo.vndns.net"
 
     val CAT_ORDER = listOf(
         "all", "trung", "hoathinh", "fantasy", "scifi", "kinhdi", "ngan", "vietnam"

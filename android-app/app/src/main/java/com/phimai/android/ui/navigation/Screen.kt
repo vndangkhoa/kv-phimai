@@ -2,7 +2,9 @@ package com.phimai.android.ui.navigation
 
 import android.net.Uri
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
@@ -28,5 +30,14 @@ object TabReselect {
 
     fun notify(route: String) {
         _events.tryEmit(route)
+    }
+}
+
+object CategoryNav {
+    private val _selectedCategory = MutableStateFlow("all")
+    val selectedCategory = _selectedCategory.asStateFlow()
+
+    fun select(cat: String) {
+        _selectedCategory.value = cat
     }
 }

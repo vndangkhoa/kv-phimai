@@ -23,6 +23,14 @@ fun PhimAiNavGraph(navController: NavHostController) {
     val openChannel: (String) -> Unit = { name ->
         navController.navigate(Screen.ChannelDetail.createRoute(name))
     }
+    val browseHome: () -> Unit = {
+        if (!navController.popBackStack(Screen.Home.route, inclusive = false)) {
+            navController.navigate(Screen.Home.route) {
+                popUpTo(Screen.Home.route)
+                launchSingleTop = true
+            }
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -49,7 +57,8 @@ fun PhimAiNavGraph(navController: NavHostController) {
         composable(Screen.Library.route) {
             LibraryScreen(
                 onFilmClick = openFilm,
-                onChannelClick = openChannel
+                onChannelClick = openChannel,
+                onBrowseHome = browseHome
             )
         }
         composable(Screen.Settings.route) {

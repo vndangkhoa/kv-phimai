@@ -1,7 +1,6 @@
 package com.phimai.android.ui.components
 
 import androidx.annotation.OptIn
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,15 +16,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -57,6 +55,9 @@ import com.phimai.android.player.shouldKeepScreenOn
 import com.phimai.android.ui.theme.cinema
 import kotlinx.coroutines.delay
 
+/**
+ * Floating Liquid Glass MiniPlayer capsule docked cleanly above the floating bottom tab bar.
+ */
 @Composable
 fun MiniPlayer(
     nowPlaying: NowPlaying,
@@ -92,83 +93,97 @@ fun MiniPlayer(
         }
     }
 
-    Column(
+    AppleGlassSurface(
+        variant = GlassVariant.Regular,
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 16.dp,
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.slateRaised)
+            .padding(horizontal = 14.dp)
     ) {
-        HorizontalDivider(color = palette.border)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .clickable { onOpen() }
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AsyncImage(
-                model = nowPlaying.thumbnail,
-                contentDescription = nowPlaying.title,
-                contentScale = ContentScale.Crop,
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .width(84.dp)
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = nowPlaying.title.ifBlank { "Đang phát..." },
-                    color = palette.ivory,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    .fillMaxWidth()
+                    .height(60.dp)
+                    .appleHoverHighlight(RoundedCornerShape(18.dp))
+                    .clickable { onOpen() }
+                    .padding(start = 8.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    model = nowPlaying.thumbnail,
+                    contentDescription = nowPlaying.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .width(80.dp)
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black)
                 )
-                if (nowPlaying.channelTitle.isNotBlank()) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = nowPlaying.channelTitle,
-                        color = palette.textSecondary,
-                        fontSize = 11.sp,
+                        text = nowPlaying.title.ifBlank { "Đang phát..." },
+                        color = palette.ivory,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (nowPlaying.channelTitle.isNotBlank()) {
+                        Text(
+                            text = nowPlaying.channelTitle,
+                            color = palette.textSecondary,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = { if (isPlaying) player.pause() else player.play() },
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Tạm dừng" else "Phát",
+                        tint = palette.gold,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Đóng trình phát",
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
-            IconButton(onClick = { if (isPlaying) player.pause() else player.play() }) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (isPlaying) "Tạm dừng" else "Phát",
-                    tint = palette.gold,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = "Đóng",
-                    tint = palette.textMuted,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(Color.White.copy(alpha = 0.14f))
-        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(progress.coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .background(palette.crimson)
-            )
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .background(palette.border)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .background(palette.crimson)
+                )
+            }
         }
     }
 }
 
+/**
+ * Wide-screen corner PiP floating Liquid Glass mini-player for Foldable Landscape, Tablet & Desktop.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 fun FloatingMiniPlayer(
@@ -224,18 +239,18 @@ fun FloatingMiniPlayer(
         }
     }
 
-    Surface(
+    AppleGlassSurface(
+        variant = GlassVariant.Regular,
+        shape = RoundedCornerShape(16.dp),
+        shadowElevation = 18.dp,
         modifier = modifier
-            .width(304.dp)
-            .aspectRatio(16f / 9f),
-        shape = RoundedCornerShape(12.dp),
-        shadowElevation = 12.dp,
-        color = Color.Black,
-        border = BorderStroke(1.dp, palette.gold.copy(alpha = 0.35f))
+            .width(320.dp)
+            .aspectRatio(16f / 9f)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Color.Black)
                 .clickable { onOpen() }
         ) {
             AsyncImage(
@@ -270,11 +285,11 @@ fun FloatingMiniPlayer(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(60.dp)
                     .align(Alignment.TopCenter)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent)
+                            colors = listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)
                         )
                     )
             )
@@ -282,25 +297,39 @@ fun FloatingMiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { if (isPlaying) player.pause() else player.play() }) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (isPlaying) "Tạm dừng" else "Phát",
-                        tint = palette.gold,
-                        modifier = Modifier.size(26.dp)
-                    )
+                AppleGlassSurface(
+                    variant = GlassVariant.Clear,
+                    shape = CircleShape,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    IconButton(onClick = { if (isPlaying) player.pause() else player.play() }) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) "Tạm dừng" else "Phát",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Đóng",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
+                AppleGlassSurface(
+                    variant = GlassVariant.Clear,
+                    shape = CircleShape,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    IconButton(onClick = onClose) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Đóng",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
             Box(

@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.phimai.android.ui.components.AppleGlassSurface
+import com.phimai.android.ui.components.GlassVariant
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
@@ -394,7 +396,7 @@ fun ExoPlayerView(
                             .background(palette.gold, CircleShape)
                             .size(44.dp)
                     ) {
-                        Icon(Icons.Filled.Replay, contentDescription = "Thử lại", tint = palette.obsidian)
+                        Icon(Icons.Filled.Replay, contentDescription = "Thử lại", tint = palette.accentOnGold)
                     }
                 }
             }
@@ -418,29 +420,37 @@ fun ExoPlayerView(
                         )
                     )
             ) {
-                // Top Bar
+                // Top Clear-Glass Transport Bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopStart)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         onBackClick?.let { backClick ->
-                            IconButton(onClick = backClick) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại", tint = Color.White)
+                            AppleGlassSurface(
+                                variant = GlassVariant.Clear,
+                                shape = CircleShape,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                IconButton(onClick = backClick, modifier = Modifier.fillMaxSize()) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại", tint = Color.White)
+                                }
                             }
                         }
                         if (isFullscreen && title.isNotBlank()) {
                             Text(
                                 text = title,
                                 color = Color.White,
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -449,55 +459,84 @@ fun ExoPlayerView(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         if (activeHeight > 0 || selectedTier != QualityTier.AUTO) {
                             val badge = if (selectedTier == QualityTier.AUTO && activeHeight > 0) {
                                 "Auto • ${activeHeight}p"
                             } else if (activeHeight > 0) {
                                 "${activeHeight}p"
                             } else selectedTier.label
-                            Surface(
-                                shape = RoundedCornerShape(5.dp),
-                                color = palette.goldMuted,
-                                border = BorderStroke(1.dp, palette.gold.copy(alpha = 0.45f)),
-                                modifier = Modifier.padding(end = 4.dp)
+                            AppleGlassSurface(
+                                variant = GlassVariant.Clear,
+                                shape = RoundedCornerShape(100.dp),
+                                shadowElevation = 4.dp
                             ) {
                                 Text(
                                     text = badge,
-                                    color = palette.gold,
-                                    fontSize = 10.5.sp,
+                                    color = Color(0xFFFFD875),
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
                         }
 
-                        IconButton(onClick = {
-                            isMuted = !isMuted
-                            exoPlayer.volume = if (isMuted) 0f else 1f
-                        }) {
-                            Icon(
-                                imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = if (isMuted) "Bật tiếng" else "Tắt tiếng",
-                                tint = Color.White,
-                                modifier = Modifier.size(21.dp)
-                            )
+                        AppleGlassSurface(
+                            variant = GlassVariant.Clear,
+                            shape = CircleShape,
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    isMuted = !isMuted
+                                    exoPlayer.volume = if (isMuted) 0f else 1f
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Icon(
+                                    imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = if (isMuted) "Bật tiếng" else "Tắt tiếng",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
 
-                        IconButton(onClick = {
-                            resizeMode = when (resizeMode) {
-                                AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        AppleGlassSurface(
+                            variant = GlassVariant.Clear,
+                            shape = CircleShape,
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    resizeMode = when (resizeMode) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Icon(Icons.Filled.AspectRatio, contentDescription = "Tỷ lệ khung hình", tint = Color.White, modifier = Modifier.size(19.dp))
                             }
-                        }) {
-                            Icon(Icons.Filled.AspectRatio, contentDescription = "Tỷ lệ khung hình", tint = Color.White, modifier = Modifier.size(21.dp))
                         }
 
                         if (onTierSelected != null) {
                             Box {
-                                IconButton(onClick = { showQualityMenu = true }) {
-                                    Icon(Icons.Filled.HighQuality, contentDescription = "Chất lượng", tint = palette.gold, modifier = Modifier.size(22.dp))
+                                AppleGlassSurface(
+                                    variant = GlassVariant.Clear,
+                                    shape = CircleShape,
+                                    shadowElevation = 4.dp,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    IconButton(onClick = { showQualityMenu = true }, modifier = Modifier.fillMaxSize()) {
+                                        Icon(Icons.Filled.HighQuality, contentDescription = "Chất lượng", tint = Color(0xFFFFD875), modifier = Modifier.size(20.dp))
+                                    }
                                 }
                                 DropdownMenu(expanded = showQualityMenu, onDismissRequest = { showQualityMenu = false }) {
                                     QualityTier.entries.forEach { tier ->
@@ -520,8 +559,15 @@ fun ExoPlayerView(
                         }
 
                         Box {
-                            IconButton(onClick = { showSpeedMenu = true }) {
-                                Icon(Icons.Filled.Speed, contentDescription = "Tốc độ", tint = Color.White, modifier = Modifier.size(21.dp))
+                            AppleGlassSurface(
+                                variant = GlassVariant.Clear,
+                                shape = CircleShape,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                IconButton(onClick = { showSpeedMenu = true }, modifier = Modifier.fillMaxSize()) {
+                                    Icon(Icons.Filled.Speed, contentDescription = "Tốc độ", tint = Color.White, modifier = Modifier.size(19.dp))
+                                }
                             }
                             DropdownMenu(expanded = showSpeedMenu, onDismissRequest = { showSpeedMenu = false }) {
                                 listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { sp ->
@@ -543,27 +589,41 @@ fun ExoPlayerView(
                         }
 
                         onEnterPip?.let {
-                            IconButton(onClick = it) {
-                                Icon(Icons.Filled.PictureInPictureAlt, contentDescription = "Hình trong hình", tint = Color.White, modifier = Modifier.size(20.dp))
+                            AppleGlassSurface(
+                                variant = GlassVariant.Clear,
+                                shape = CircleShape,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                IconButton(onClick = it, modifier = Modifier.fillMaxSize()) {
+                                    Icon(Icons.Filled.PictureInPictureAlt, contentDescription = "Hình trong hình", tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
                 }
 
-                // Center Play/Seek Controls
+                // Center Play/Seek Clear-Glass Orbs
                 Row(
                     modifier = Modifier.align(Alignment.Center),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { triggerDoubleTapSeek(false) }, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.FastRewind, contentDescription = "-10s", tint = Color.White, modifier = Modifier.size(32.dp))
-                    }
-                    Surface(
+                    AppleGlassSurface(
+                        variant = GlassVariant.Clear,
                         shape = CircleShape,
-                        color = palette.obsidian.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, palette.gold.copy(alpha = 0.4f)),
-                        modifier = Modifier.size(60.dp)
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        IconButton(onClick = { triggerDoubleTapSeek(false) }, modifier = Modifier.fillMaxSize()) {
+                            Icon(Icons.Filled.FastRewind, contentDescription = "-10s", tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    AppleGlassSurface(
+                        variant = GlassVariant.Clear,
+                        shape = CircleShape,
+                        shadowElevation = 10.dp,
+                        modifier = Modifier.size(64.dp)
                     ) {
                         Box(
                             modifier = Modifier
@@ -586,13 +646,20 @@ fun ExoPlayerView(
                                     else -> Icons.Filled.PlayArrow
                                 },
                                 contentDescription = if (isPlaying) "Tạm dừng" else "Phát",
-                                tint = palette.gold,
-                                modifier = Modifier.size(34.dp)
+                                tint = Color(0xFFFFD875),
+                                modifier = Modifier.size(36.dp)
                             )
                         }
                     }
-                    IconButton(onClick = { triggerDoubleTapSeek(true) }, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.FastForward, contentDescription = "+10s", tint = Color.White, modifier = Modifier.size(32.dp))
+                    AppleGlassSurface(
+                        variant = GlassVariant.Clear,
+                        shape = CircleShape,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        IconButton(onClick = { triggerDoubleTapSeek(true) }, modifier = Modifier.fillMaxSize()) {
+                            Icon(Icons.Filled.FastForward, contentDescription = "+10s", tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
                     }
                 }
 
