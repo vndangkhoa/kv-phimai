@@ -1,5 +1,5 @@
 // PhimAI PWA Service Worker (app shell caching & background media relay)
-const CACHE_NAME = 'phimai-pwa-v2';
+const CACHE_NAME = 'phimai-pwa-v3';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',

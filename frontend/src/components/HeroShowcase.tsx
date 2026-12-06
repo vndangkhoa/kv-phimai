@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Play, Bookmark, Sparkles } from 'lucide-react';
 import type { Film } from '../types/phimai';
 import { CAT_LABEL, formatViewsVN, getThumbUrl } from '../utils/phimaiUtils';
@@ -17,12 +17,34 @@ export function HeroShowcase({
   onOpenFilm,
   onToggleSave,
 }: HeroShowcaseProps) {
-  const spotlight = films.slice(0, 4);
+  const [badIds, setBadIds] = useState<Set<string>>(() => new Set());
+  const spotlight = useMemo(
+    () => films.filter((f) => !badIds.has(f.id)).slice(0, 4),
+    [films, badIds]
+  );
   const [activeIdx, setActiveIdx] = useState(0);
 
+  const markBad = (id: string) => {
+    setBadIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  };
+
+  const checkThumbImage = (id: string, img: HTMLImageElement) => {
+    // YouTube returns a 120x90 grey placeholder when a thumbnail resolution is missing/unavailable
+    if (img.naturalWidth <= 120 && img.naturalHeight <= 90) {
+      markBad(id);
+    }
+  };
+
   useEffect(() => {
-    setActiveIdx(0);
-  }, [spotlight.length]);
+    if (activeIdx >= spotlight.length) {
+      setActiveIdx(0);
+    }
+  }, [activeIdx, spotlight.length]);
 
   useEffect(() => {
     if (spotlight.length < 2) return;
@@ -45,6 +67,8 @@ export function HeroShowcase({
         src={getThumbUrl(hero.id)}
         alt={hero.title}
         className="phimai-hero-backdrop"
+        onError={() => markBad(hero.id)}
+        onLoad={(e) => checkThumbImage(hero.id, e.currentTarget)}
       />
       <div className="phimai-hero-scrim" aria-hidden="true" />
 
@@ -96,50 +120,58 @@ export function HeroShowcase({
 
           {hero.blurb && <p className="phimai-hero-blurb">{hero.blurb}</p>}
 
-          <div className="phimai-hero-actions">
-            <AppleButton
-              variant="primary"
-              size="md"
-              pill
-              label="Phát ngay"
-              icon={<Play size={16} fill="currentColor" strokeWidth={1.8} />}
-              onClick={() => onOpenFilm(hero)}
-            />
-            <AppleButton
-              variant="glass-clear"
-              size="md"
-              pill
-              label={isSaved ? 'Đã lưu' : 'Xem sau'}
-              icon={
-                <Bookmark
-                  size={15}
-                  strokeWidth={1.85}
-                  fill={isSaved ? '#ffd875' : 'none'}
-                  color={isSaved ? '#ffd875' : '#ffffff'}
-                />
-              }
-              onClick={() => onToggleSave(hero.id)}
-            />
+          <div className="phimai-hero-footer-row">
+            <div className="phimai-hero-actions">
+              <AppleButton
+                variant="primary"
+                size="md"
+                pill
+                label="Phát ngay"
+                icon={<Play size={16} fill="currentColor" strokeWidth={1.8} />}
+                onClick={() => onOpenFilm(hero)}
+              />
+              <AppleButton
+                variant="glass-clear"
+                size="md"
+                pill
+                label={isSaved ? 'Đã lưu' : 'Xem sau'}
+                icon={
+                  <Bookmark
+                    size={15}
+                    strokeWidth={1.85}
+                    fill={isSaved ? '#ffd875' : 'none'}
+                    color={isSaved ? '#ffd875' : '#ffffff'}
+                  />
+                }
+                onClick={() => onToggleSave(hero.id)}
+              />
+            </div>
+
+            {spotlight.length > 1 && (
+              <div className="phimai-hero-thumbs" role="tablist" aria-label="Chọn phim nổi bật">
+                {spotlight.map((item, idx) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === activeIdx}
+                    aria-label={`Xem nổi bật: ${item.title}`}
+                    className={`phimai-hero-thumb-btn${idx === activeIdx ? ' is-active' : ''}`}
+                    onClick={() => setActiveIdx(idx)}
+                  >
+                    <img
+                      src={getThumbUrl(item.id)}
+                      alt=""
+                      loading="lazy"
+                      onError={() => markBad(item.id)}
+                      onLoad={(e) => checkThumbImage(item.id, e.currentTarget)}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-
-        {spotlight.length > 1 && (
-          <div className="phimai-hero-thumbs" role="tablist" aria-label="Chọn phim nổi bật">
-            {spotlight.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={idx === activeIdx}
-                aria-label={`Xem nổi bật: ${item.title}`}
-                className={`phimai-hero-thumb-btn${idx === activeIdx ? ' is-active' : ''}`}
-                onClick={() => setActiveIdx(idx)}
-              >
-                <img src={getThumbUrl(item.id)} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
       </div>
     </section>
   );

@@ -810,10 +810,15 @@ export function App() {
     filters.sort === 'random';
 
   const heroCandidates = useMemo(() => {
-    const sortedByHotOrRank = [...allFilms].sort(
-      (a, b) => (hotCounts[b.id] || 0) - (hotCounts[a.id] || 0) || b.rank - a.rank
+    const popularPool = allFilms.filter((f) => viewsNumber(f) >= 15_000);
+    const source = popularPool.length >= 6 ? popularPool : allFilms;
+    const sorted = [...source].sort(
+      (a, b) =>
+        (hotCounts[b.id] || 0) - (hotCounts[a.id] || 0) ||
+        viewsNumber(b) - viewsNumber(a) ||
+        b.rank - a.rank
     );
-    return stackSeriesForGrid(sortedByHotOrRank).slice(0, 4);
+    return stackSeriesForGrid(sorted).slice(0, 8);
   }, [allFilms, hotCounts]);
 
   const mainClasses = [
@@ -827,7 +832,8 @@ export function App() {
     .join(' ');
 
   return (
-    <div style={{ minHeight: '100dvh', backgroundColor: 'var(--bg-canvas)', color: 'var(--label-primary)' }}>
+    <div style={{ minHeight: '100dvh', backgroundColor: 'var(--bg-canvas)', color: 'var(--label-primary)', position: 'relative' }}>
+      <div className="apple-ambient-wash" aria-hidden="true" />
       <a href="#main-content" className="apple-skip-link">
         Chuyển đến nội dung chính
       </a>
@@ -836,6 +842,7 @@ export function App() {
         viewportMode={viewport.mode}
         activeTab={activeTopTab}
         isWatchMode={isWatchMode}
+        isSidebarOpen={isSidebarOpen}
         query={filters.query}
         onQueryChange={(q) => {
           setFilters({ query: q });

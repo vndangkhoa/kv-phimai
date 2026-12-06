@@ -1,5 +1,5 @@
 import React, { memo, useState, useEffect, useRef } from 'react';
-import { Bookmark, BadgeCheck, Layers } from 'lucide-react';
+import { Bookmark, BadgeCheck, Layers, Play } from 'lucide-react';
 import type { Film } from '../types/phimai';
 import { schedulePrefetch } from '../services/streamService';
 import { AppleAvatar } from './AppleUI';
@@ -107,8 +107,19 @@ export const VideoCard = memo(function VideoCard({
               loading="lazy"
               decoding="async"
               onError={() => setImgErr(true)}
+              onLoad={(e) => {
+                if (e.currentTarget.naturalWidth <= 120 && e.currentTarget.naturalHeight <= 90) {
+                  setImgErr(true);
+                }
+              }}
               className="phimai-card-thumb-img"
             />
+
+            <div className="phimai-card-play-hover" aria-hidden="true">
+              <div className="phimai-card-play-orb apple-glass-clear">
+                <Play size={18} fill="#ffffff" color="#ffffff" style={{ marginLeft: '2px' }} />
+              </div>
+            </div>
 
             {/* Single clean top-left badge: MỚI if fresh, else AI tool pill */}
             <div className="phimai-card-top-badges">

@@ -24,7 +24,6 @@ import {
   setMediaSessionPlaybackState,
   updateMediaSessionPosition,
 } from '../hooks/useMediaSession';
-import { Logo } from './Logo';
 import {
   fetchVideoStream,
   buildQualityList,
@@ -1900,6 +1899,7 @@ export function MaterialiousPlayer({
     >
       <video
         ref={videoRef}
+        poster={thumbnail || undefined}
         className={compact ? 'mp-compact-video' : undefined}
         playsInline
         muted={needsSeparateAudio ? true : isMuted}
@@ -2034,10 +2034,12 @@ export function MaterialiousPlayer({
               className="mp-compact-thumb"
               style={{
                 position: 'absolute',
-                left: 0,
-                top: 0,
-                width: '128px',
-                height: '74px',
+                left: '8px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: '92px',
+                height: '52px',
+                borderRadius: '10px',
                 objectFit: 'cover',
                 pointerEvents: 'none',
                 zIndex: 2,
@@ -2049,39 +2051,41 @@ export function MaterialiousPlayer({
             className="mp-compact-expand"
             style={{
               position: 'absolute',
-              left: 0,
-              top: 0,
-              width: '128px',
-              height: '74px',
+              left: '8px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: '92px',
+              height: '52px',
+              borderRadius: '10px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'rgba(0, 0, 0, 0.24)',
+              backgroundColor: 'rgba(0, 0, 0, 0.36)',
               color: '#fff',
               cursor: 'pointer',
               zIndex: 4,
             }}
             title="Mở trang xem phim"
           >
-            <IoExpandOutline size={20} />
+            <IoExpandOutline size={18} />
           </div>
 
           <div
             style={{
               flex: 1,
               minWidth: 0,
-              padding: '6px 10px',
+              padding: '4px 2px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
-              gap: '4px',
+              gap: '3px',
             }}
           >
             <div onClick={() => onExpand?.(currentTime)} style={{ cursor: 'pointer', minWidth: 0 }}>
               <div
                 style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
+                  fontSize: '13px',
+                  fontWeight: 700,
                   color: 'var(--yt-text-primary)',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -2092,7 +2096,7 @@ export function MaterialiousPlayer({
               </div>
               <div
                 style={{
-                  fontSize: '11px',
+                  fontSize: '11.5px',
                   color: 'var(--yt-text-secondary)',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -2100,35 +2104,41 @@ export function MaterialiousPlayer({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '5px',
+                  marginTop: '1px',
                 }}
               >
-                <Logo size={13} showText={false} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {uploader || 'PhimAI'}
                 </span>
                 <span>•</span>
-                <span className="phimai-tabular" style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                <span className="phimai-tabular" style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums', color: 'var(--accent)' }}>
                   {formatTime(currentTime)}
                   {duration > 0 ? ` / ${formatTime(duration)}` : ''}
                 </span>
               </div>
             </div>
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              left: '14px',
+              right: '14px',
+              bottom: 0,
+              height: '2.5px',
+              background: 'rgba(244, 244, 246, 0.14)',
+              borderRadius: '2px',
+              overflow: 'hidden',
+              pointerEvents: 'none',
+            }}
+          >
             <div
               style={{
-                height: '3px',
-                background: 'rgba(244, 244, 246, 0.14)',
-                borderRadius: '2px',
-                overflow: 'hidden',
+                height: '100%',
+                width: `${progressPercent}%`,
+                background: 'var(--accent, #ffd875)',
               }}
-            >
-              <div
-                style={{
-                  height: '100%',
-                  width: `${progressPercent}%`,
-                  background: '#e50914',
-                }}
-              />
-            </div>
+            />
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', paddingRight: '8px', gap: '4px', flexShrink: 0 }}>
