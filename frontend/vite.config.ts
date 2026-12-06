@@ -1,5 +1,7 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+const apiTarget = process.env.VITE_API_PROXY || 'http://localhost:8090';
 
 export default defineConfig({
   plugins: [react()],
@@ -7,12 +9,27 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8090',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
       },
       '/data': {
-        target: 'http://localhost:8090',
+        target: apiTarget,
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
+  preview: {
+    port: 4173,
+    proxy: {
+      '/api': {
+        target: apiTarget,
+        changeOrigin: true,
+        secure: false,
+      },
+      '/data': {
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
       },
@@ -24,13 +41,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined
-          if (id.includes('/hls.js/')) return 'hls'
-          if (id.includes('/@astryxdesign/') || id.includes('/@stylexjs/')) return 'astryx'
-          if (/\/node_modules\/(react|react-dom|scheduler|lucide-react)\//.test(id)) return 'vendor'
-          return undefined
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/hls.js/')) return 'hls';
+          if (/\/node_modules\/(react|react-dom|scheduler|lucide-react)\//.test(id)) return 'vendor';
+          return undefined;
         },
       },
     },
   },
-})
+});

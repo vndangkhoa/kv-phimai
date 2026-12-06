@@ -1,11 +1,13 @@
 import { useLayoutEffect, useEffect, useState, useCallback } from 'react';
 import { MaterialiousPlayer } from './MaterialiousPlayer';
 import type { Film } from '../types/phimai';
+import type { ViewportMode } from '../hooks/useViewportClass';
 import { getThumbUrl } from '../utils/phimaiUtils';
 
 interface PersistentPlayerProps {
   activeFilm: Film | null;
   isWatchPage: boolean;
+  viewportMode: ViewportMode;
   initialTimeSec?: number;
   sleepMinutes: number;
   onSelectSleepMinutes: (m: number) => void;
@@ -21,12 +23,13 @@ interface PersistentPlayerProps {
 /**
  * PersistentPlayer mounts ONE <MaterialiousPlayer /> permanently at the app root
  * and smoothly attaches its viewport over `#watch-player-slot` on `/watch?v=...`,
- * or docks into a floating mini-player when the user navigates back to `/` without
- * restarting the video or losing buffer.
+ * or docks into a floating Liquid Glass mini-player when the user navigates back
+ * without restarting the video or losing buffer.
  */
 export function PersistentPlayer({
   activeFilm,
   isWatchPage,
+  viewportMode,
   initialTimeSec = 0,
   sleepMinutes,
   onSelectSleepMinutes,
@@ -48,6 +51,7 @@ export function PersistentPlayer({
 
   const showFull = isWatchPage && Boolean(activeFilm);
   const showMini = !isWatchPage && Boolean(activeFilm);
+  const isEdgeToEdgePlayer = viewportMode === 'phone' || viewportMode === 'foldable-rail';
 
   useEffect(() => {
     const onFullscreenEvent = (e: Event) => {
@@ -123,7 +127,7 @@ export function PersistentPlayer({
     };
     rafId = requestAnimationFrame(track);
     return () => cancelAnimationFrame(rafId);
-  }, [showFull, activeFilm?.id, updateSlotRect]);
+  }, [showFull, activeFilm?.id, viewportMode, updateSlotRect]);
 
   useEffect(() => {
     if (!showFull) return;
@@ -137,7 +141,6 @@ export function PersistentPlayer({
       ro = new ResizeObserver(() => updateSlotRect());
       ro.observe(slot);
     }
-    // Re-check periodically during dynamic layout shifts (theater toggle / drawer toggle)
     const mo = new MutationObserver(() => updateSlotRect());
     mo.observe(document.body, { attributes: true, childList: true, subtree: false });
 
@@ -182,7 +185,7 @@ export function PersistentPlayer({
         pointerEvents: 'auto',
         visibility: 'visible',
         opacity: 1,
-        borderRadius: '14px',
+        borderRadius: isEdgeToEdgePlayer ? '0px' : '18px',
         overflow: 'hidden',
         transition: 'opacity 0.12s ease',
       };

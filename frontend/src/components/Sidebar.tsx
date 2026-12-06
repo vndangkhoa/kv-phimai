@@ -1,8 +1,4 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Avatar } from '@astryxdesign/core/Avatar';
-import { Divider } from '@astryxdesign/core/Divider';
-import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer';
-import { Layout } from '@astryxdesign/core/Layout';
 import {
   Home,
   Tv,
@@ -14,10 +10,13 @@ import {
   Compass,
   Tag,
   ChevronRight,
+  ChevronDown,
+  X,
 } from 'lucide-react';
 import type { Film, FilterState } from '../types/phimai';
 import { CAT_LABEL, GENRE_GROUPS, viewsNumber } from '../utils/phimaiUtils';
 import { Logo } from './Logo';
+import { AppleAvatar, AppleIconButton } from './AppleUI';
 import {
   getSubscribedChannels,
   SUBSCRIPTIONS_EVENT,
@@ -28,15 +27,18 @@ interface SidebarProps {
   isOpen: boolean;
   isOverlayMode: boolean;
   onClose: () => void;
-  activeView: 'home' | 'watch' | 'channels' | 'channel';
+  activeView: 'home' | 'watch' | 'channels' | 'channel' | 'library';
   activeChannelName?: string;
   filters: FilterState;
   categories: Record<string, number>;
   allFilms: Film[];
+  savedCount: number;
+  historyCount: number;
   onSelectFilter: (patch: Partial<FilterState>) => void;
   onGoHome: () => void;
   onOpenChannels: () => void;
   onOpenChannel: (channelName: string) => void;
+  onOpenLibrary: (tab: 'saved' | 'history') => void;
 }
 
 const CAT_ORDER = ['all', 'trung', 'hoathinh', 'fantasy', 'scifi', 'kinhdi', 'ngan', 'vietnam'];
@@ -50,18 +52,32 @@ export function Sidebar({
   filters,
   categories,
   allFilms,
+  savedCount,
+  historyCount,
   onSelectFilter,
   onGoHome,
   onOpenChannels,
   onOpenChannel,
+  onOpenLibrary,
 }: SidebarProps) {
   const [subscriptions, setSubscriptions] = useState<ChannelSubscription[]>(() => getSubscribedChannels());
+  const [catsExpanded, setCatsExpanded] = useState(true);
+  const [genresExpanded, setGenresExpanded] = useState(false);
 
   useEffect(() => {
     const sync = () => setSubscriptions(getSubscribedChannels());
     window.addEventListener(SUBSCRIPTIONS_EVENT, sync);
     return () => window.removeEventListener(SUBSCRIPTIONS_EVENT, sync);
   }, []);
+
+  useEffect(() => {
+    if (!isOverlayMode || !isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOverlayMode, isOpen, onClose]);
 
   const topFeaturedChannels = useMemo(() => {
     const counts = new Map<string, { name: string; count: number; views: number }>();
@@ -96,241 +112,238 @@ export function Sidebar({
     if (isOverlayMode) onClose();
   };
 
-  const content = (
-    <div className="yt-sidebar-scrollable" style={{ paddingBottom: '28px' }}>
-      {/* Main Section */}
-      <div className="yt-sidebar-section">
+  const openLibraryAndClose = (tab: 'saved' | 'history') => {
+    onOpenLibrary(tab);
+    if (isOverlayMode) onClose();
+  };
+
+  const navContent = (
+    <nav aria-label="Danh mục chính" style={{ display: 'flex', flexDirection: 'column' }}>
+      {/* Primary Navigation */}
+      <div className="apple-sidebar-group">
         <button
           type="button"
-          onClick={() => choose({ cat: 'all', genre: 'all', sort: 'random', fullOnly: false, channel: '' })}
-          className={`yt-sidebar-item ${
-            activeView === 'home' && filters.cat === 'all' && filters.sort === 'random' && !filters.fullOnly && filters.genre === 'all'
-              ? 'active'
+          onClick={() => choose({ cat: 'all', genre: 'all', sort: 'random', fullOnly: false, channel: '', query: '' })}
+          className={`apple-sidebar-item${
+            activeView === 'home' &&
+            filters.cat === 'all' &&
+            filters.sort === 'random' &&
+            !filters.fullOnly &&
+            filters.genre === 'all'
+              ? ' is-active'
               : ''
           }`}
         >
-          <div className="yt-sidebar-item-icon">
-            <Home size={18} strokeWidth={1.75} />
-          </div>
-          <span className="yt-sidebar-item-text">Trang chủ</span>
+          <Home size={18} strokeWidth={1.85} />
+          <span className="apple-sidebar-item-label">Khám phá</span>
         </button>
 
         <button
           type="button"
           onClick={openDirectoryAndClose}
-          className={`yt-sidebar-item ${activeView === 'channels' || activeView === 'channel' ? 'active' : ''}`}
+          className={`apple-sidebar-item${activeView === 'channels' || activeView === 'channel' ? ' is-active' : ''}`}
         >
-          <div className="yt-sidebar-item-icon">
-            <Tv size={18} strokeWidth={1.75} />
-          </div>
-          <span className="yt-sidebar-item-text">Kênh Phim AI</span>
+          <Tv size={18} strokeWidth={1.85} />
+          <span className="apple-sidebar-item-label">Kênh Phim AI</span>
         </button>
 
         <button
           type="button"
           onClick={() => choose({ sort: 'hot', cat: 'all', genre: 'all' })}
-          className={`yt-sidebar-item ${activeView === 'home' && filters.sort === 'hot' ? 'active' : ''}`}
+          className={`apple-sidebar-item${activeView === 'home' && filters.sort === 'hot' ? ' is-active' : ''}`}
         >
-          <div className="yt-sidebar-item-icon">
-            <Flame size={18} strokeWidth={1.75} />
-          </div>
-          <span className="yt-sidebar-item-text">Đang thịnh hành</span>
+          <Flame size={18} strokeWidth={1.85} />
+          <span className="apple-sidebar-item-label">Đang thịnh hành</span>
         </button>
 
         <button
           type="button"
           onClick={() => choose({ sort: 'new', cat: 'all', genre: 'all' })}
-          className={`yt-sidebar-item ${activeView === 'home' && filters.sort === 'new' ? 'active' : ''}`}
+          className={`apple-sidebar-item${activeView === 'home' && filters.sort === 'new' ? ' is-active' : ''}`}
         >
-          <div className="yt-sidebar-item-icon">
-            <Clock size={18} strokeWidth={1.75} />
-          </div>
-          <span className="yt-sidebar-item-text">Mới cập nhật</span>
+          <Clock size={18} strokeWidth={1.85} />
+          <span className="apple-sidebar-item-label">Mới cập nhật</span>
         </button>
 
         <button
           type="button"
           onClick={() => choose({ fullOnly: !filters.fullOnly })}
-          className={`yt-sidebar-item ${activeView === 'home' && filters.fullOnly ? 'active' : ''}`}
+          className={`apple-sidebar-item${activeView === 'home' && filters.fullOnly ? ' is-active' : ''}`}
         >
-          <div className="yt-sidebar-item-icon">
-            <CheckCircle2 size={18} strokeWidth={1.75} />
-          </div>
-          <span className="yt-sidebar-item-text">Trọn bộ FULL</span>
+          <CheckCircle2 size={18} strokeWidth={1.85} />
+          <span className="apple-sidebar-item-label">Trọn bộ FULL</span>
         </button>
       </div>
 
-      <div style={{ padding: '10px 6px' }}>
-        <Divider variant="subtle" />
+      <div className="apple-sidebar-divider" />
+
+      {/* Personal Library */}
+      <div className="apple-sidebar-group">
+        <div className="apple-sidebar-heading">
+          <span>Thư viện</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openLibraryAndClose('saved')}
+          className={`apple-sidebar-item${activeView === 'library' && filters.sort === 'saved' ? ' is-active' : ''}`}
+        >
+          <Bookmark size={18} strokeWidth={1.85} />
+          <span className="apple-sidebar-item-label">Phim đã lưu</span>
+          {savedCount > 0 && <span className="apple-sidebar-count">{savedCount}</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openLibraryAndClose('history')}
+          className={`apple-sidebar-item${activeView === 'library' && filters.sort === 'history' ? ' is-active' : ''}`}
+        >
+          <History size={18} strokeWidth={1.85} />
+          <span className="apple-sidebar-item-label">Lịch sử đã xem</span>
+          {historyCount > 0 && <span className="apple-sidebar-count">{historyCount}</span>}
+        </button>
       </div>
 
-      {/* Subscriptions / Featured Channels Section */}
-      <div className="yt-sidebar-section">
+      <div className="apple-sidebar-divider" />
+
+      {/* Subscribed / Featured Channels */}
+      <div className="apple-sidebar-group">
         <button
           type="button"
           onClick={openDirectoryAndClose}
-          className="yt-sidebar-section-header"
-          style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', justifyContent: 'space-between' }}
+          className="apple-sidebar-heading"
         >
           <span>{subscriptions.length > 0 ? 'Kênh đăng ký' : 'Kênh nổi bật'}</span>
-          <ChevronRight size={14} strokeWidth={1.75} className="yt-header-chevron" />
+          <ChevronRight size={14} strokeWidth={2} />
         </button>
 
         {(subscriptions.length > 0 ? subscriptions.map((s) => s.name) : topFeaturedChannels.map((c) => c.name)).map(
           (chName) => {
-            const isChActive = activeView === 'channel' && activeChannelName?.toLowerCase() === chName.toLowerCase();
+            const isChActive =
+              activeView === 'channel' && activeChannelName?.toLowerCase() === chName.toLowerCase();
             return (
               <button
                 type="button"
                 key={chName}
                 onClick={() => openChannelAndClose(chName)}
-                className={`yt-sidebar-sub-item ${isChActive ? 'active' : ''}`}
+                className={`apple-sidebar-item${isChActive ? ' is-active' : ''}`}
                 title={chName}
               >
-                <Avatar size="sm" name={chName} tooltip={false} />
-                <span className="yt-sidebar-sub-name">{chName}</span>
+                <AppleAvatar name={chName} size={24} />
+                <span className="apple-sidebar-item-label">{chName}</span>
               </button>
             );
           }
         )}
       </div>
 
-      <div style={{ padding: '10px 6px' }}>
-        <Divider variant="subtle" />
-      </div>
+      <div className="apple-sidebar-divider" />
 
-      {/* Personal Library */}
-      <div className="yt-sidebar-section">
-        <div className="yt-sidebar-section-header plain">
-          <span>Thư viện của bạn</span>
-        </div>
-
+      {/* Collapsible Categories */}
+      <div className="apple-sidebar-group">
         <button
           type="button"
-          onClick={() => choose({ sort: 'history' })}
-          className={`yt-sidebar-item ${filters.sort === 'history' ? 'active' : ''}`}
+          onClick={() => setCatsExpanded((v) => !v)}
+          aria-expanded={catsExpanded}
+          className="apple-sidebar-heading"
         >
-          <div className="yt-sidebar-item-icon">
-            <History size={18} strokeWidth={1.75} />
-          </div>
-          <span className="yt-sidebar-item-text">Lịch sử đã xem</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => choose({ sort: 'saved' })}
-          className={`yt-sidebar-item ${filters.sort === 'saved' ? 'active' : ''}`}
-        >
-          <div className="yt-sidebar-item-icon">
-            <Bookmark size={18} strokeWidth={1.75} />
-          </div>
-          <span className="yt-sidebar-item-text">Xem sau (Đã lưu)</span>
-        </button>
-      </div>
-
-      <div style={{ padding: '10px 6px' }}>
-        <Divider variant="subtle" />
-      </div>
-
-      {/* Categories */}
-      <div className="yt-sidebar-section">
-        <div className="yt-sidebar-section-header plain">
           <span>Danh mục Phim AI</span>
-        </div>
-        {CAT_ORDER.map((catId) => {
-          const count = catId === 'all' ? categories.all || allFilms.length || 0 : categories[catId] || 0;
-          const isActive = filters.cat === catId && catId !== 'all';
-          return (
-            <button
-              type="button"
-              key={catId}
-              onClick={() => choose({ cat: catId })}
-              className={`yt-sidebar-item ${isActive ? 'active' : ''}`}
-            >
-              <div className="yt-sidebar-item-icon">
-                <Compass size={17} strokeWidth={1.75} />
-              </div>
-              <span className="yt-sidebar-item-text" style={{ flex: 1 }}>
-                {CAT_LABEL[catId] || catId}
-              </span>
-              {count > 0 && <span className="phimai-sidebar-count">{count}</span>}
-            </button>
-          );
-        })}
+          {catsExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        {catsExpanded &&
+          CAT_ORDER.map((catId) => {
+            const count = catId === 'all' ? categories.all || allFilms.length || 0 : categories[catId] || 0;
+            const isActive = activeView === 'home' && filters.cat === catId && catId !== 'all';
+            return (
+              <button
+                type="button"
+                key={catId}
+                onClick={() => choose({ cat: catId })}
+                className={`apple-sidebar-item${isActive ? ' is-active' : ''}`}
+              >
+                <Compass size={16} strokeWidth={1.85} />
+                <span className="apple-sidebar-item-label">{CAT_LABEL[catId] || catId}</span>
+                {count > 0 && <span className="apple-sidebar-count">{count}</span>}
+              </button>
+            );
+          })}
       </div>
 
-      <div style={{ padding: '10px 6px' }}>
-        <Divider variant="subtle" />
-      </div>
+      <div className="apple-sidebar-divider" />
 
-      {/* Hot Genres */}
-      <div className="yt-sidebar-section">
-        <div className="yt-sidebar-section-header plain">
+      {/* Collapsible Genres */}
+      <div className="apple-sidebar-group">
+        <button
+          type="button"
+          onClick={() => setGenresExpanded((v) => !v)}
+          aria-expanded={genresExpanded}
+          className="apple-sidebar-heading"
+        >
           <span>Thể loại phổ biến</span>
-        </div>
-        {GENRE_GROUPS.slice(0, 10).map((g) => {
-          const isActive = filters.genre === g.id;
-          return (
-            <button
-              type="button"
-              key={g.id}
-              onClick={() => choose({ genre: isActive ? 'all' : g.id })}
-              className={`yt-sidebar-item ${isActive ? 'active' : ''}`}
-            >
-              <div className="yt-sidebar-item-icon">
-                <Tag size={16} strokeWidth={1.75} />
-              </div>
-              <span className="yt-sidebar-item-text">{g.label}</span>
-            </button>
-          );
-        })}
+          {genresExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        {genresExpanded &&
+          GENRE_GROUPS.slice(0, 10).map((g) => {
+            const isActive = activeView === 'home' && filters.genre === g.id;
+            return (
+              <button
+                type="button"
+                key={g.id}
+                onClick={() => choose({ genre: isActive ? 'all' : g.id })}
+                className={`apple-sidebar-item${isActive ? ' is-active' : ''}`}
+              >
+                <Tag size={15} strokeWidth={1.85} />
+                <span className="apple-sidebar-item-label">{g.label}</span>
+              </button>
+            );
+          })}
       </div>
 
-      <div style={{ padding: '10px 6px' }}>
-        <Divider variant="subtle" />
+      <div className="apple-sidebar-divider" />
+
+      <div className="apple-sidebar-footer">
+        <div>4K Adaptive Stream • Zero Ads</div>
+        <div>© 2026 PhimAI Cinema</div>
       </div>
-      <div className="yt-sidebar-footer">
-        <div className="yt-footer-links">
-          <span>4K Adaptive Stream</span>
-          <span>Zero Ads</span>
-          <span>9.220+ AI Films</span>
-        </div>
-        <div className="yt-footer-copy">© 2026 PhimAI Cinema</div>
-      </div>
-    </div>
+    </nav>
   );
 
   if (isOverlayMode) {
     return (
-      <Drawer
-        isOpen={isOpen}
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-        side="start"
-        width={268}
-        label="Danh mục PhimAI"
-      >
-        <Layout
-          height="fill"
-          header={
-            <DrawerHeader
-              title={<Logo size={24} />}
-              onOpenChange={(open) => {
-                if (!open) onClose();
-              }}
-              hasDivider
-            />
-          }
-          content={<div style={{ margin: '0 -12px' }}>{content}</div>}
+      <>
+        <div
+          className={`apple-drawer-backdrop${isOpen ? ' is-open' : ''}`}
+          onClick={onClose}
+          aria-hidden="true"
         />
-      </Drawer>
+        <aside
+          className={`apple-sidebar-sheet apple-glass-regular${isOpen ? ' is-open' : ''}`}
+          aria-label="Danh mục PhimAI"
+          aria-hidden={!isOpen}
+        >
+          <div className="apple-sidebar-sheet-head">
+            <Logo size={24} />
+            <AppleIconButton
+              variant="secondary"
+              size="sm"
+              label="Đóng danh mục"
+              onClick={onClose}
+              icon={<X size={17} strokeWidth={2} />}
+            />
+          </div>
+          <div className="apple-sidebar-scroll">{navContent}</div>
+        </aside>
+      </>
     );
   }
 
   return (
-    <aside className={`yt-sidebar-container ${isOpen ? 'expanded' : 'collapsed'}`}>
-      {content}
+    <aside
+      className={`apple-sidebar-floating apple-glass-regular${isOpen ? '' : ' is-collapsed'}`}
+      aria-label="Danh mục PhimAI"
+      aria-hidden={!isOpen}
+    >
+      {navContent}
     </aside>
   );
 }

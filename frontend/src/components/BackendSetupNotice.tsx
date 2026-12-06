@@ -1,6 +1,5 @@
-import { Banner } from '@astryxdesign/core/Banner';
-import { Button } from '@astryxdesign/core/Button';
-import { ExternalLink } from 'lucide-react';
+import { AlertTriangle, ExternalLink } from 'lucide-react';
+import { AppleButton } from './AppleUI';
 
 const SETUP_GUIDE_URL = 'https://github.com/vndangkhoa/kv-phimai#self-hosting';
 
@@ -11,37 +10,46 @@ const SETUP_GUIDE_URL = 'https://github.com/vndangkhoa/kv-phimai#self-hosting';
 export function BackendSetupNotice() {
   return (
     <div className="backend-setup-notice-wrap" role="alert">
-      <Banner
-        status="warning"
-        container="card"
-        collapsible={false}
-        title="Chưa kết nối máy chủ phát video"
-        description="Bạn vẫn xem được danh sách phim, nhưng chưa phát được video cho tới khi cấu hình máy chủ nguồn."
-        endContent={
-          <Button
+      <div className="apple-warning-banner">
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', flex: '1 1 340px', minWidth: 0 }}>
+          <div
+            aria-hidden="true"
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              backgroundColor: 'var(--accent-muted)',
+              color: 'var(--accent)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <AlertTriangle size={18} strokeWidth={2} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+            <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--label-primary)' }}>
+              Chưa kết nối máy chủ phát video
+            </div>
+            <p style={{ fontSize: '13.5px', lineHeight: 1.5, color: 'var(--label-secondary)' }}>
+              Bạn vẫn xem được danh sách phim, nhưng chưa phát được video cho tới khi cấu hình{' '}
+              <strong>KV-Tube</strong> hoặc <strong>Invidious + Companion</strong> (biến{' '}
+              <code>KVTUBE_URL</code> trong Docker hoặc bước cài đặt SPK).
+            </p>
+          </div>
+        </div>
+
+        <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer" style={{ flexShrink: 0 }}>
+          <AppleButton
             variant="primary"
             size="sm"
+            pill
             label="Xem hướng dẫn tự host"
-            href={SETUP_GUIDE_URL}
-            target="_blank"
-            rel="noreferrer"
-            icon={<ExternalLink size={14} strokeWidth={1.75} />}
+            icon={<ExternalLink size={14} strokeWidth={2} />}
           />
-        }
-      >
-        <div className="backend-setup-notice-body" style={{ fontSize: '13.5px', lineHeight: 1.55 }}>
-          <p style={{ margin: '0 0 6px' }}>
-            Người quản trị cần cài <strong>KV-Tube</strong> hoặc{' '}
-            <strong>Invidious + Invidious Companion</strong>, rồi đặt địa chỉ máy chủ đó (biến{' '}
-            <code>KVTUBE_URL</code> trong Docker, hoặc ô &ldquo;Máy chủ video&rdquo; khi cài gói
-            SPK trên Synology).
-          </p>
-          <p className="backend-setup-notice-en" style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
-            No video backend is configured. The admin needs a KV-Tube install, or Invidious +
-            Companion, and must set its address (<code>KVTUBE_URL</code>).
-          </p>
-        </div>
-      </Banner>
+        </a>
+      </div>
     </div>
   );
 }

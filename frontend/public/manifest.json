@@ -1,14 +1,17 @@
 {
   "name": "PhimAI — Rạp Phim AI Chọn Lọc 4K",
   "short_name": "PhimAI",
-  "description": "Kho 9.220+ bộ phim AI chọn lọc Vietsub, thuyết minh, trọn bộ chất lượng lên đến 4K với trình phát thích ứng băng thông.",
+  "description": "Kho 17.000+ bộ phim AI chọn lọc Vietsub, thuyết minh, trọn bộ chất lượng lên đến 4K với trình phát thích ứng băng thông.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
   "orientation": "any",
-  "background_color": "#0f0f0f",
-  "theme_color": "#0f0f0f",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "lang": "vi",
   "categories": ["entertainment", "video"],
   "prefer_related_applications": false,
@@ -32,6 +35,13 @@
       "short_name": "Phim FULL",
       "description": "Xem danh sách phim trọn bộ đầy đủ",
       "url": "/?full=1",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Thư viện đã lưu",
+      "short_name": "Đã lưu",
+      "description": "Xem các bộ phim đã lưu xem sau",
+      "url": "/?sort=saved",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {

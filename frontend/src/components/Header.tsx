@@ -1,282 +1,348 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { IconButton } from '@astryxdesign/core/IconButton';
-import { Button } from '@astryxdesign/core/Button';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { StatusDot } from '@astryxdesign/core/StatusDot';
-import { Kbd } from '@astryxdesign/core/Kbd';
-import { Menu, Search, ArrowLeft } from 'lucide-react';
+import {
+  Menu,
+  Search,
+  X,
+  Home,
+  Tv,
+  Flame,
+  Bookmark,
+  PanelLeft,
+} from 'lucide-react';
 import type { Film } from '../types/phimai';
+import type { ViewportMode } from '../hooks/useViewportClass';
 import { getThumbUrl } from '../utils/phimaiUtils';
 import { Logo } from './Logo';
+import { AppleIconButton, AppleAvatar } from './AppleUI';
+
+export type TopTabId = 'home' | 'channels' | 'hot' | 'library';
 
 interface HeaderProps {
+  viewportMode: ViewportMode;
+  activeTab: TopTabId;
+  isWatchMode: boolean;
   query: string;
   onQueryChange: (q: string) => void;
   onSubmitSearch: (q: string) => void;
   onToggleSidebar: () => void;
-  onGoHome: () => void;
+  onOpenSearchSheet: () => void;
+  onSelectTab: (tab: TopTabId) => void;
+  onOpenChannel: (channelName: string) => void;
   allFilms: Film[];
   onSelectFilm: (film: Film) => void;
   onlineCount: number;
 }
 
 export function Header({
+  viewportMode,
+  activeTab,
+  isWatchMode,
   query,
   onQueryChange,
   onSubmitSearch,
   onToggleSidebar,
-  onGoHome,
+  onOpenSearchSheet,
+  onSelectTab,
+  onOpenChannel,
   allFilms,
   onSelectFilm,
   onlineCount,
 }: HeaderProps) {
   const [isFocused, setIsFocused] = useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Foldable rail uses its own vertical side rail on browse screens
+  if (viewportMode === 'foldable-rail' && !isWatchMode) {
+    return null;
+  }
+
+  // Keyboard `/` focuses desktop search or opens search sheet
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
-      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) {
+      if (
+        target &&
+        (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)
+      ) {
         return;
       }
       e.preventDefault();
-      inputRef.current?.focus();
+      if (viewportMode === 'desktop') {
+        inputRef.current?.focus();
+      } else {
+        onOpenSearchSheet();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [viewportMode, onOpenSearchSheet]);
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q || !isFocused) return [];
-    const matched: Film[] = [];
+    if (!q || !isFocused || viewportMode !== 'desktop') return { films: [] as Film[], channels: [] as string[] };
+    const matchedFilms: Film[] = [];
+    const matchedChannels = new Set<string>();
     for (const f of allFilms) {
-      if (
-        f.title.toLowerCase().includes(q) ||
-        f.channel.toLowerCase().includes(q) ||
-        (f.tags || []).some((t) => t.toLowerCase().includes(q))
-      ) {
-        matched.push(f);
-        if (matched.length >= 7) break;
+      if (f.channel && f.channel.toLowerCase().includes(q) && matchedChannels.size < 3) {
+        matchedChannels.add(f.channel);
       }
+      if (
+        matchedFilms.length < 6 &&
+        (f.title.toLowerCase().includes(q) ||
+          f.channel.toLowerCase().includes(q) ||
+          (f.tags || []).some((t) => t.toLowerCase().includes(q)))
+      ) {
+        matchedFilms.push(f);
+      }
+      if (matchedFilms.length >= 6 && matchedChannels.size >= 3) break;
     }
-    return matched;
-  }, [query, isFocused, allFilms]);
+    return { films: matchedFilms, channels: Array.from(matchedChannels) };
+  }, [query, isFocused, allFilms, viewportMode]);
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     onSubmitSearch(query);
     setIsFocused(false);
-    setMobileSearchOpen(false);
+    inputRef.current?.blur();
   };
 
+  const topTabs: Array<{ id: TopTabId; label: string; icon: React.ReactNode }> = [
+    { id: 'home', label: 'Khám phá', icon: <Home size={15} strokeWidth={2} /> },
+    { id: 'channels', label: 'Kênh', icon: <Tv size={15} strokeWidth={2} /> },
+    { id: 'hot', label: 'Thịnh hành', icon: <Flame size={15} strokeWidth={2} /> },
+    { id: 'library', label: 'Thư viện', icon: <Bookmark size={15} strokeWidth={2} /> },
+  ];
+
+  const isTabletOrFoldInner = viewportMode === 'tablet' || viewportMode === 'foldable-inner';
+  const isPhone = viewportMode === 'phone';
+  const showDropdown =
+    viewportMode === 'desktop' &&
+    isFocused &&
+    (suggestions.films.length > 0 || suggestions.channels.length > 0);
+
   return (
-    <header className="yt-header">
-      {!mobileSearchOpen ? (
-        <>
-          {/* Left: Hamburger + PhimAI Brand + Live Online Pill */}
-          <div className="yt-header-left" style={{ gap: '12px' }}>
-            <IconButton
+    <>
+      <div className="apple-scroll-fade-top" aria-hidden="true" />
+      <div className="apple-topbar-wrap">
+        <header className={`apple-topbar apple-glass-regular${isPhone || isWatchMode ? ' is-compact' : ''}`}>
+          {/* Leading: Sidebar Toggle + Logo + Live Viewers */}
+          <div className="apple-topbar-leading">
+            <AppleIconButton
               variant="ghost"
               size="md"
-              label="Danh mục"
-              tooltip="Danh mục"
+              label="Mở hoặc ẩn danh mục"
+              title="Danh mục (⌘\)"
               onClick={onToggleSidebar}
-              icon={<Menu size={20} strokeWidth={1.75} />}
+              icon={
+                viewportMode === 'desktop' ? (
+                  <PanelLeft size={19} strokeWidth={1.85} />
+                ) : (
+                  <Menu size={19} strokeWidth={1.85} />
+                )
+              }
             />
 
             <a
               href="/"
               onClick={(e) => {
                 e.preventDefault();
-                onGoHome();
+                onSelectTab('home');
               }}
-              className="yt-logo-link"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                marginLeft: 0,
-                textDecoration: 'none',
-              }}
-              title="PhimAI — Trang chủ"
+              aria-label="PhimAI — Trang chủ"
+              style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
             >
-              <Logo size={28} />
+              <Logo size={isPhone ? 24 : 26} showQualityBadge={!isPhone} />
             </a>
 
-            <span className="phimai-online-pill hidden-mobile">
-              <StatusDot variant="success" label={`${onlineCount} đang xem`} isPulsing />
-              <span>{onlineCount} đang xem</span>
-            </span>
-          </div>
-
-          {/* Center: Cinema Noir Search Bar with Astryx TextInput */}
-          <div
-            className="yt-header-center hidden-mobile"
-            style={{ position: 'relative' }}
-            onFocusCapture={() => setIsFocused(true)}
-            onBlurCapture={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                setTimeout(() => setIsFocused(false), 160);
-              }
-            }}
-          >
-            <form className="phimai-search-form" onSubmit={handleSubmit}>
-              <div className="phimai-search-input-wrap">
-                <TextInput
-                  ref={inputRef}
-                  type="search"
-                  enterKeyHint="search"
-                  size="lg"
-                  label="Tìm kiếm phim AI"
-                  isLabelHidden
-                  startIcon="search"
-                  hasClear
-                  width="100%"
-                  placeholder="Tìm kiếm 9.220+ phim AI, kênh, thể loại..."
-                  value={query}
-                  onChange={(val) => onQueryChange(val)}
-                  onEnter={() => handleSubmit()}
-                />
-
-                {!query && !isFocused && (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      pointerEvents: 'none',
-                      opacity: 0.72,
-                    }}
-                  >
-                    <Kbd keys="/" />
-                  </span>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                variant="secondary"
-                size="lg"
-                label="Tìm"
-                tooltip="Tìm kiếm"
-                icon={<Search size={16} strokeWidth={1.75} />}
-              />
-            </form>
-
-            {suggestions.length > 0 && (
-              <div className="yt-search-suggestions" role="listbox" aria-label="Gợi ý tìm kiếm">
-                {suggestions.map((film) => (
-                  <button
-                    type="button"
-                    key={film.id}
-                    role="option"
-                    aria-selected={false}
-                    className="yt-suggestion-item"
-                    style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left' }}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setIsFocused(false);
-                      onSelectFilm(film);
-                    }}
-                  >
-                    <img
-                      src={getThumbUrl(film.id)}
-                      alt=""
-                      width={48}
-                      height={27}
-                      loading="lazy"
-                      style={{
-                        width: '48px',
-                        height: '27px',
-                        borderRadius: '4px',
-                        objectFit: 'cover',
-                        flexShrink: 0,
-                        backgroundColor: '#08090d',
-                      }}
-                    />
-                    <span
-                      style={{
-                        flex: 1,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        fontSize: '13.5px',
-                        color: 'var(--color-text-primary)',
-                      }}
-                    >
-                      {film.title}
-                    </span>
-                    <span
-                      className="phimai-tabular"
-                      style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', flexShrink: 0 }}
-                    >
-                      {film.channel}
-                    </span>
-                  </button>
-                ))}
-              </div>
+            {viewportMode !== 'phone' && viewportMode !== 'foldable-inner' && (
+              <span className="apple-online-pill phimai-tabular" title="Người đang xem trực tuyến">
+                <span className="apple-live-dot" aria-hidden="true" />
+                <span>{onlineCount} đang xem</span>
+              </span>
             )}
           </div>
 
-          {/* Right: Mobile Search trigger */}
-          <div className="yt-header-right">
-            <div className="visible-mobile">
-              <IconButton
-                variant="ghost"
+          {/* Center: Desktop Search Bar OR Tablet/Foldable-Inner Top Pill Tab Bar */}
+          <div className="apple-topbar-center">
+            {viewportMode === 'desktop' && (
+              <div
+                className="apple-desktop-search"
+                onFocusCapture={() => setIsFocused(true)}
+                onBlurCapture={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    setTimeout(() => setIsFocused(false), 160);
+                  }
+                }}
+              >
+                <form onSubmit={handleSubmit} className="apple-search-field">
+                  <Search size={16} strokeWidth={2} style={{ color: 'var(--label-tertiary)', flexShrink: 0 }} />
+                  <input
+                    ref={inputRef}
+                    type="search"
+                    enterKeyHint="search"
+                    aria-label="Tìm kiếm phim AI, kênh, thể loại"
+                    placeholder="Tìm phim AI, kênh, thể loại..."
+                    value={query}
+                    onChange={(e) => onQueryChange(e.target.value)}
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      className="apple-search-clear"
+                      aria-label="Xóa từ khóa"
+                      onClick={() => {
+                        onQueryChange('');
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      <X size={14} strokeWidth={2} />
+                    </button>
+                  ) : (
+                    <span className="apple-kbd" aria-hidden="true">
+                      /
+                    </span>
+                  )}
+                </form>
+
+                {showDropdown && (
+                  <div className="apple-search-dropdown apple-glass-regular" role="listbox" aria-label="Gợi ý tìm kiếm">
+                    {suggestions.channels.map((ch) => (
+                      <button
+                        key={`ch-${ch}`}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        className="apple-search-option"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setIsFocused(false);
+                          onOpenChannel(ch);
+                        }}
+                      >
+                        <AppleAvatar name={ch} size={30} />
+                        <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: '13.5px' }}>
+                          {ch}
+                        </span>
+                        <span className="apple-badge apple-badge--neutral">Kênh</span>
+                      </button>
+                    ))}
+                    {suggestions.films.map((film) => (
+                      <button
+                        key={film.id}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        className="apple-search-option"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setIsFocused(false);
+                          onSelectFilm(film);
+                        }}
+                      >
+                        <img
+                          src={getThumbUrl(film.id)}
+                          alt=""
+                          width={52}
+                          height={29}
+                          loading="lazy"
+                          style={{
+                            width: '52px',
+                            height: '29px',
+                            borderRadius: '6px',
+                            objectFit: 'cover',
+                            flexShrink: 0,
+                            backgroundColor: '#000',
+                          }}
+                        />
+                        <span
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontSize: '13.5px',
+                            fontWeight: 500,
+                          }}
+                        >
+                          {film.title}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '12px',
+                            color: 'var(--label-tertiary)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {film.channel}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {isTabletOrFoldInner && !isWatchMode && (
+              <nav className="apple-top-tabs" aria-label="Điều hướng chính">
+                {topTabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`apple-top-tab${isActive ? ' is-active' : ''}`}
+                      onClick={() => onSelectTab(tab.id)}
+                    >
+                      {tab.icon}
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+          </div>
+
+          {/* Trailing: Search Button (Tablet/Watch) or Live Pill (Phone) or Library Quick Pill (Desktop) */}
+          <div className="apple-topbar-trailing">
+            {isPhone && !isWatchMode && (
+              <span className="apple-online-pill phimai-tabular" style={{ fontSize: '11.5px', padding: '4px 8px' }}>
+                <span className="apple-live-dot" aria-hidden="true" />
+                <span>{onlineCount}</span>
+              </span>
+            )}
+
+            {(isTabletOrFoldInner || isWatchMode) && viewportMode !== 'desktop' && (
+              <AppleIconButton
+                variant="secondary"
                 size="md"
-                label="Tìm kiếm"
-                onClick={() => setMobileSearchOpen(true)}
-                icon={<Search size={20} strokeWidth={1.75} />}
+                label="Tìm kiếm phim"
+                onClick={onOpenSearchSheet}
+                icon={<Search size={18} strokeWidth={2} />}
               />
-            </div>
+            )}
+
+            {viewportMode === 'desktop' && (
+              <AppleIconButton
+                variant={activeTab === 'library' ? 'secondary' : 'ghost'}
+                size="md"
+                label="Thư viện đã lưu & lịch sử"
+                onClick={() => onSelectTab('library')}
+                icon={
+                  <Bookmark
+                    size={18}
+                    strokeWidth={1.85}
+                    color={activeTab === 'library' ? 'var(--accent)' : undefined}
+                    fill={activeTab === 'library' ? 'var(--accent)' : 'none'}
+                  />
+                }
+              />
+            )}
           </div>
-        </>
-      ) : (
-        <form
-          onSubmit={handleSubmit}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            width: '100%',
-          }}
-        >
-          <IconButton
-            variant="ghost"
-            size="md"
-            label="Đóng tìm kiếm"
-            onClick={() => setMobileSearchOpen(false)}
-            icon={<ArrowLeft size={20} strokeWidth={1.75} />}
-          />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <TextInput
-              type="search"
-              enterKeyHint="search"
-              size="lg"
-              label="Tìm kiếm phim AI"
-              isLabelHidden
-              hasAutoFocus
-              hasClear
-              width="100%"
-              placeholder="Tìm tên phim, kênh, thể loại..."
-              value={query}
-              onChange={(val) => onQueryChange(val)}
-              onEnter={() => handleSubmit()}
-            />
-          </div>
-          <IconButton
-            type="submit"
-            variant="secondary"
-            size="md"
-            label="Tìm kiếm"
-            icon={<Search size={18} strokeWidth={1.75} />}
-          />
-        </form>
-      )}
-    </header>
+        </header>
+      </div>
+    </>
   );
 }

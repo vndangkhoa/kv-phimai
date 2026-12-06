@@ -1,108 +1,135 @@
-import { Home, Tv, Flame, Bookmark, History } from 'lucide-react';
+import { Home, Tv, Flame, Bookmark, Search, Menu } from 'lucide-react';
+import type { ViewportMode } from '../hooks/useViewportClass';
+import type { TopTabId } from './Header';
 
 interface MobileNavProps {
-  activeView: 'home' | 'watch' | 'channels' | 'channel';
-  activeSort: string;
-  onSelectHome: () => void;
-  onSelectChannels: () => void;
-  onSelectHot: () => void;
-  onSelectSaved: () => void;
-  onSelectHistory: () => void;
+  viewportMode: ViewportMode;
+  activeTab: TopTabId;
+  isWatchMode: boolean;
+  onSelectTab: (tab: TopTabId) => void;
+  onOpenSearch: () => void;
+  onOpenMenu: () => void;
 }
 
 export function MobileNav({
-  activeView,
-  activeSort,
-  onSelectHome,
-  onSelectChannels,
-  onSelectHot,
-  onSelectSaved,
-  onSelectHistory,
+  viewportMode,
+  activeTab,
+  isWatchMode,
+  onSelectTab,
+  onOpenSearch,
+  onOpenMenu,
 }: MobileNavProps) {
-  if (activeView === 'watch') return null;
+  if (isWatchMode) return null;
+  if (viewportMode !== 'phone' && viewportMode !== 'foldable-rail') return null;
 
-  const isHome = activeView === 'home' && activeSort !== 'hot' && activeSort !== 'saved' && activeSort !== 'history';
-  const isChannels = activeView === 'channels' || activeView === 'channel';
-  const isHot = activeView === 'home' && activeSort === 'hot';
-  const isSaved = activeView === 'home' && activeSort === 'saved';
-  const isHistory = activeView === 'home' && activeSort === 'history';
-
-  const tabs = [
+  const tabs: Array<{ id: TopTabId; label: string; icon: (active: boolean) => React.ReactNode }> = [
     {
       id: 'home',
-      label: 'Trang chủ',
-      active: isHome,
-      onClick: onSelectHome,
-      icon: <Home size={19} strokeWidth={isHome ? 2.2 : 1.75} />,
+      label: 'Khám phá',
+      icon: (active) => <Home size={19} strokeWidth={active ? 2.3 : 1.8} />,
     },
     {
       id: 'channels',
       label: 'Kênh',
-      active: isChannels,
-      onClick: onSelectChannels,
-      icon: <Tv size={19} strokeWidth={isChannels ? 2.2 : 1.75} />,
+      icon: (active) => <Tv size={19} strokeWidth={active ? 2.3 : 1.8} />,
     },
     {
       id: 'hot',
       label: 'Thịnh hành',
-      active: isHot,
-      onClick: onSelectHot,
-      icon: <Flame size={19} strokeWidth={isHot ? 2.2 : 1.75} />,
+      icon: (active) => <Flame size={19} strokeWidth={active ? 2.3 : 1.8} />,
     },
     {
-      id: 'saved',
-      label: 'Đã lưu',
-      active: isSaved,
-      onClick: onSelectSaved,
-      icon: <Bookmark size={19} strokeWidth={isSaved ? 2.2 : 1.75} />,
-    },
-    {
-      id: 'history',
-      label: 'Lịch sử',
-      active: isHistory,
-      onClick: onSelectHistory,
-      icon: <History size={19} strokeWidth={isHistory ? 2.2 : 1.75} />,
+      id: 'library',
+      label: 'Thư viện',
+      icon: (active) => (
+        <Bookmark
+          size={19}
+          strokeWidth={active ? 2.3 : 1.8}
+          fill={active ? 'currentColor' : 'none'}
+        />
+      ),
     },
   ];
 
-  return (
-    <nav
-      className="mobile-nav"
-      aria-label="Điều hướng di động"
-      style={{
-        height: 'calc(54px + env(safe-area-inset-bottom, 0px))',
-        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        zIndex: 999,
-        alignItems: 'center',
-        justifyContent: 'space-around',
-      }}
-    >
-      {tabs.map((tab) => (
+  // Foldable Outer / Short Landscape -> Vertical Leading Rail (per Apple iPhone Duo HIG)
+  if (viewportMode === 'foldable-rail') {
+    return (
+      <nav className="apple-foldable-rail apple-glass-regular" aria-label="Điều hướng cạnh dọc">
         <button
-          key={tab.id}
           type="button"
-          onClick={tab.onClick}
-          aria-current={tab.active ? 'page' : undefined}
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flex: 1,
-            height: '54px',
-            minHeight: '46px',
-            border: 'none',
-            background: 'transparent',
-            color: tab.active ? 'var(--color-accent, #ffd875)' : 'var(--color-text-secondary, #c4c8d9)',
-            cursor: 'pointer',
-            gap: '3px',
-            transition: 'color 0.15s ease',
-          }}
+          className="apple-rail-btn"
+          aria-label="Mở danh mục"
+          onClick={onOpenMenu}
         >
-          {tab.icon}
-          <span style={{ fontSize: '10.5px', fontWeight: tab.active ? 700 : 500 }}>{tab.label}</span>
+          <Menu size={19} strokeWidth={1.85} />
+          <span className="apple-rail-label">Danh mục</span>
         </button>
-      ))}
-    </nav>
+
+        <div className="apple-rail-divider" aria-hidden="true" />
+
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
+              className={`apple-rail-btn${isActive ? ' is-active' : ''}`}
+              onClick={() => onSelectTab(tab.id)}
+            >
+              {tab.icon(isActive)}
+              <span className="apple-rail-label">{tab.label}</span>
+            </button>
+          );
+        })}
+
+        <div className="apple-rail-divider" aria-hidden="true" />
+
+        <button
+          type="button"
+          className="apple-rail-btn"
+          aria-label="Tìm kiếm phim"
+          onClick={onOpenSearch}
+        >
+          <Search size={19} strokeWidth={2} />
+          <span className="apple-rail-label">Tìm</span>
+        </button>
+      </nav>
+    );
+  }
+
+  // Phone Portrait -> Floating Liquid Glass Capsule + Detached Trailing Search Orb
+  return (
+    <>
+      <div className="apple-scroll-fade-bottom" aria-hidden="true" />
+      <div className="apple-phone-nav-dock">
+        <nav className="apple-phone-capsule apple-glass-regular" aria-label="Điều hướng di động">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                className={`apple-phone-tab${isActive ? ' is-active' : ''}`}
+                onClick={() => onSelectTab(tab.id)}
+              >
+                {tab.icon(isActive)}
+                <span className="apple-phone-tab-label">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <button
+          type="button"
+          className="apple-phone-search-orb apple-glass-regular"
+          aria-label="Tìm kiếm phim AI"
+          onClick={onOpenSearch}
+        >
+          <Search size={21} strokeWidth={2.1} />
+        </button>
+      </div>
+    </>
   );
 }

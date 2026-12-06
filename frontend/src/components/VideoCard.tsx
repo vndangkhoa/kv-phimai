@@ -1,8 +1,8 @@
 import React, { memo, useState, useEffect, useRef } from 'react';
-import { Avatar } from '@astryxdesign/core/Avatar';
 import { Bookmark, BadgeCheck, Layers } from 'lucide-react';
 import type { Film } from '../types/phimai';
 import { schedulePrefetch } from '../services/streamService';
+import { AppleAvatar } from './AppleUI';
 import {
   getThumbUrl,
   formatViewsVN,
@@ -22,7 +22,7 @@ interface VideoCardProps {
 }
 
 const DEFAULT_THUMB =
-  'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180"%3E%3Crect fill="%23161822" width="320" height="180"/%3E%3Cpath fill="%23e50914" d="M142 65v50l42-25z"/%3E%3C/svg%3E';
+  'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180"%3E%3Crect fill="%231c1c1e" width="320" height="180"/%3E%3Cpath fill="%23ff453a" d="M142 65v50l42-25z"/%3E%3C/svg%3E';
 
 export const VideoCard = memo(function VideoCard({
   film,
@@ -62,8 +62,8 @@ export const VideoCard = memo(function VideoCard({
 
   const thumbUrl = imgErr ? DEFAULT_THUMB : getThumbUrl(film.id);
   const firstTool = (film.tool || 'AI').split('•')[0].trim();
+  const isFresh = Boolean(film.tags?.includes('moi-nhat') || film.rank > 9258);
 
-  // Stacked series card: all episodes of one movie collapsed into this card.
   const episodes = film.stackedEpisodes && film.stackedEpisodes.length > 1 ? film.stackedEpisodes : null;
   const seriesTitle = episodes ? getEpisodeInfo(film.title, film.channel).baseTitle : '';
   const displayTitle = seriesTitle || film.title;
@@ -79,7 +79,7 @@ export const VideoCard = memo(function VideoCard({
 
   return (
     <article
-      className="yt-video-card-container"
+      className="phimai-card"
       onPointerEnter={(e) => {
         if (e.pointerType === 'mouse') startPrefetch(160);
       }}
@@ -87,18 +87,19 @@ export const VideoCard = memo(function VideoCard({
       onTouchStart={() => startPrefetch(0)}
       onFocus={() => startPrefetch(0)}
     >
-      <div className={`yt-card-stack${episodes ? ' is-stacked' : ''}`}>
+      <div className={`phimai-card-stack${episodes ? ' is-stacked' : ''}`}>
         {episodes && (
           <>
-            <div className="yt-card-stack-layer yt-card-stack-layer-2" aria-hidden="true" />
-            <div className="yt-card-stack-layer yt-card-stack-layer-1" aria-hidden="true" />
+            <div className="phimai-card-stack-layer phimai-card-stack-layer-2" aria-hidden="true" />
+            <div className="phimai-card-stack-layer phimai-card-stack-layer-1" aria-hidden="true" />
           </>
         )}
-        <div className="yt-card-thumb-wrapper">
+
+        <div className="phimai-card-thumb">
           <a
             href={`/watch?v=${encodeURIComponent(film.id)}`}
             onClick={handleOpen}
-            className="yt-card-thumb-link"
+            className="phimai-card-thumb-link"
           >
             <img
               src={thumbUrl}
@@ -106,178 +107,129 @@ export const VideoCard = memo(function VideoCard({
               loading="lazy"
               decoding="async"
               onError={() => setImgErr(true)}
-              className="yt-card-thumb-img"
+              className="phimai-card-thumb-img"
             />
 
-            {/* Top-left Tool & Fresh Release Overlay Badges */}
-            <div
-              style={{
-                position: 'absolute',
-                top: '8px',
-                left: '8px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                zIndex: 3,
-              }}
-            >
-              {(film.tags?.includes('moi-nhat') || film.rank > 9258) && (
-                <div
-                  style={{
-                    background: '#e50914',
-                    color: '#ffffff',
-                    fontSize: '10px',
-                    fontWeight: 800,
-                    padding: '2px 6px',
-                    borderRadius: '5px',
-                    letterSpacing: '0.04em',
-                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.5)',
-                  }}
-                >
-                  MỚI
-                </div>
+            {/* Single clean top-left badge: MỚI if fresh, else AI tool pill */}
+            <div className="phimai-card-top-badges">
+              {isFresh ? (
+                <span className="phimai-badge-new">MỚI</span>
+              ) : (
+                <span className="phimai-badge-tool">{firstTool}</span>
               )}
-              <div
-                style={{
-                  background: 'rgba(13, 14, 20, 0.86)',
-                  border: '1px solid rgba(255, 216, 117, 0.30)',
-                  color: '#ffd875',
-                  fontSize: '10.5px',
-                  fontWeight: 700,
-                  padding: '2px 7px',
-                  borderRadius: '5px',
-                  letterSpacing: '0.02em',
-                }}
-              >
-                {firstTool}
-              </div>
-            </div>
-
-            {/* Hover / Focus / Touch Save Bookmark Quick Action */}
-            <div
-              className="yt-thumb-quick-actions"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-            >
-              <button
-                type="button"
-                className="yt-thumb-action-btn"
-                onClick={() => onToggleSave(film.id)}
-                title={saved ? 'Bỏ khỏi Xem sau' : 'Lưu xem sau'}
-                aria-label={saved ? 'Bỏ khỏi Xem sau' : 'Lưu xem sau'}
-              >
-                <Bookmark
-                  size={15}
-                  strokeWidth={1.75}
-                  color={saved ? '#ffd875' : '#f4f4f6'}
-                  fill={saved ? '#ffd875' : 'none'}
-                />
-              </button>
             </div>
 
             {/* Duration Badge */}
-            {film.dur && <div className="yt-card-duration-badge">{film.dur}</div>}
+            {film.dur && <div className="phimai-card-duration phimai-tabular">{film.dur}</div>}
 
             {/* Stacked series episode count */}
             {episodes && (
-              <div className="yt-card-stack-badge" data-testid="stack-badge">
-                <Layers size={13} strokeWidth={1.75} />
+              <div className="phimai-card-stack-badge" data-testid="stack-badge">
+                <Layers size={13} strokeWidth={1.85} />
                 <span>{episodes.length} tập</span>
               </div>
             )}
 
             {/* Watch Progress Bar */}
             {progressPct > 0 && (
-              <div className="yt-card-progress-bar-bg">
-                <div className="yt-card-progress-bar-fill" style={{ width: `${progressPct}%` }} />
+              <div className="phimai-card-progress-track">
+                <div className="phimai-card-progress-fill" style={{ width: `${progressPct}%` }} />
               </div>
             )}
           </a>
+
+          {/* Save Bookmark Quick Action */}
+          <button
+            type="button"
+            className={`phimai-card-save-btn${saved ? ' is-saved' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleSave(film.id);
+            }}
+            title={saved ? 'Bỏ khỏi Xem sau' : 'Lưu xem sau'}
+            aria-label={saved ? 'Bỏ khỏi Xem sau' : 'Lưu xem sau'}
+          >
+            <Bookmark
+              size={16}
+              strokeWidth={1.9}
+              color={saved ? '#ffd875' : '#ffffff'}
+              fill={saved ? '#ffd875' : 'none'}
+            />
+          </button>
         </div>
       </div>
 
       {/* Metadata Row */}
-      <div className="yt-card-details-row">
-        <Avatar
+      <div className="phimai-card-body">
+        <AppleAvatar
           size={36}
           name={film.channel || 'PhimAI'}
           alt={`Xem kênh ${film.channel || 'PhimAI'}`}
-          tooltip={false}
           onClick={() => onFilterChannel?.(film.channel)}
         />
 
-        <div className="yt-card-text-container">
+        <div className="phimai-card-text">
           <a
             href={`/watch?v=${encodeURIComponent(film.id)}`}
             onClick={handleOpen}
-            className="yt-card-title-link"
           >
-            <h3 className="yt-card-title" title={film.title}>
+            <h3 className="phimai-card-title" title={film.title}>
               {displayTitle}
             </h3>
           </a>
 
-          <div className="yt-card-metadata-col">
-            <button
-              type="button"
-              onClick={() => onFilterChannel?.(film.channel)}
-              className="yt-card-channel-link"
-              style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
-            >
-              <span>{film.channel}</span>
-              <BadgeCheck size={13} strokeWidth={1.75} style={{ color: 'var(--color-accent, #ffd875)', flexShrink: 0 }} />
-            </button>
+          <button
+            type="button"
+            onClick={() => onFilterChannel?.(film.channel)}
+            className="phimai-card-channel"
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {film.channel}
+            </span>
+            <BadgeCheck size={13} strokeWidth={2} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+          </button>
 
-            <div className="yt-card-meta-line">
-              <span>{formatViewsVN(film.views)}</span>
-              <span className="yt-card-meta-dot">•</span>
-              {episodes ? (
-                <span>
-                  {firstEp !== null && lastEp !== null && lastEp !== firstEp
-                    ? `Tập ${firstEp}–${lastEp}`
-                    : `${episodes.length} tập`}
-                </span>
-              ) : (
-                <span>{CAT_LABEL[film.cat] || film.cat}</span>
-              )}
-              {film.rank ? (
-                <>
-                  <span className="yt-card-meta-dot">•</span>
-                  <span style={{ color: 'var(--color-accent, #ffd875)', fontFamily: 'var(--font-family-code, monospace)' }}>
-                    #{film.rank}
-                  </span>
-                </>
-              ) : null}
-            </div>
-
-            {episodes && (
-              <div className="yt-card-ep-chips">
-                {episodes.slice(0, MAX_EP_CHIPS).map((ep, idx) => (
-                  <a
-                    key={ep.id}
-                    href={`/watch?v=${encodeURIComponent(ep.id)}`}
-                    onClick={(e) => openEpisode(e, ep)}
-                    className="yt-card-ep-chip"
-                    title={ep.title}
-                  >
-                    {epLabel(ep, idx)}
-                  </a>
-                ))}
-                {episodes.length > MAX_EP_CHIPS && (
-                  <a
-                    href={`/watch?v=${encodeURIComponent(episodes[MAX_EP_CHIPS].id)}`}
-                    onClick={(e) => openEpisode(e, episodes[MAX_EP_CHIPS])}
-                    className="yt-card-ep-chip more"
-                    title={`Xem tiếp từ ${epLabel(episodes[MAX_EP_CHIPS], MAX_EP_CHIPS)}`}
-                  >
-                    +{episodes.length - MAX_EP_CHIPS}
-                  </a>
-                )}
-              </div>
+          <div className="phimai-card-meta phimai-tabular">
+            <span>{formatViewsVN(film.views)}</span>
+            <span aria-hidden="true">•</span>
+            {episodes ? (
+              <span>
+                {firstEp !== null && lastEp !== null && lastEp !== firstEp
+                  ? `Tập ${firstEp}–${lastEp}`
+                  : `${episodes.length} tập`}
+              </span>
+            ) : (
+              <span>{CAT_LABEL[film.cat] || film.cat}</span>
             )}
           </div>
+
+          {episodes && (
+            <div className="phimai-card-ep-chips">
+              {episodes.slice(0, MAX_EP_CHIPS).map((ep, idx) => (
+                <a
+                  key={ep.id}
+                  href={`/watch?v=${encodeURIComponent(ep.id)}`}
+                  onClick={(e) => openEpisode(e, ep)}
+                  className="phimai-card-ep-chip"
+                  title={ep.title}
+                >
+                  {epLabel(ep, idx)}
+                </a>
+              ))}
+              {episodes.length > MAX_EP_CHIPS && (
+                <a
+                  href={`/watch?v=${encodeURIComponent(episodes[MAX_EP_CHIPS].id)}`}
+                  onClick={(e) => openEpisode(e, episodes[MAX_EP_CHIPS])}
+                  className="phimai-card-ep-chip"
+                  style={{ color: 'var(--accent)', borderColor: 'var(--accent-border)' }}
+                  title={`Xem tiếp từ ${epLabel(episodes[MAX_EP_CHIPS], MAX_EP_CHIPS)}`}
+                >
+                  +{episodes.length - MAX_EP_CHIPS}
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </article>

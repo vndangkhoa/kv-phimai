@@ -1,22 +1,25 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
-import { Button } from '@astryxdesign/core/Button';
-import { IconButton } from '@astryxdesign/core/IconButton';
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Skeleton } from '@astryxdesign/core/Skeleton';
-import { Heading } from '@astryxdesign/core/Heading';
-import { Text } from '@astryxdesign/core/Text';
-import { ChevronRight, Film as FilmIcon, RotateCcw } from 'lucide-react';
+import { ChevronRight, Film as FilmIcon, RotateCcw, Trash2, Bookmark, History } from 'lucide-react';
 import type { Film, FilterState } from './types/phimai';
-import { Header } from './components/Header';
+import { useViewportClass } from './hooks/useViewportClass';
+import { Header, type TopTabId } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { MobileNav } from './components/MobileNav';
+import { SearchSheet } from './components/SearchSheet';
+import { HeroShowcase } from './components/HeroShowcase';
 import { VideoCard } from './components/VideoCard';
 import { WatchPage } from './components/WatchPage';
 import { ChannelPage } from './components/ChannelPage';
 import { ChannelsDirectoryPage } from './components/ChannelsDirectoryPage';
 import { PersistentPlayer } from './components/PersistentPlayer';
 import { BackendSetupNotice } from './components/BackendSetupNotice';
+import {
+  AppleButton,
+  AppleEmptyState,
+  AppleIconButton,
+  AppleSegmentedControl,
+  AppleSkeleton,
+} from './components/AppleUI';
 import {
   CAT_LABEL,
   GENRE_GROUPS,
@@ -78,13 +81,19 @@ const FALLBACK_SEED_FILMS: Film[] = [
   },
 ];
 
+type RouteView = 'home' | 'watch' | 'channels' | 'channel' | 'library';
+
 function parseRouteFromLocation(): {
-  view: 'home' | 'watch' | 'channels' | 'channel';
+  view: RouteView;
   videoId: string;
   t: number;
   channelId: string;
   channel: string;
   query: string;
+  sort: FilterState['sort'];
+  cat: string;
+  genre: string;
+  fullOnly: boolean;
 } {
   const path = window.location.pathname || '/';
   const params = new URLSearchParams(window.location.search || '');
@@ -92,12 +101,42 @@ function parseRouteFromLocation(): {
   const t = parseFloat(params.get('t') || '0') || 0;
   const channel = params.get('channel') || '';
   const query = params.get('q') || '';
+  const rawSort = params.get('sort') || 'random';
+  const validSorts: Array<FilterState['sort']> = ['random', 'new', 'hot', 'topview', 'saved', 'history'];
+  const sort: FilterState['sort'] = validSorts.includes(rawSort as FilterState['sort'])
+    ? (rawSort as FilterState['sort'])
+    : 'random';
+  const cat = params.get('cat') || 'all';
+  const genre = params.get('genre') || 'all';
+  const fullOnly = params.get('full') === '1' || params.get('full') === 'true';
 
   if (path === '/watch' && v) {
-    return { view: 'watch', videoId: v, t, channelId: '', channel: '', query: '' };
+    return {
+      view: 'watch',
+      videoId: v,
+      t,
+      channelId: '',
+      channel: '',
+      query: '',
+      sort: 'random',
+      cat: 'all',
+      genre: 'all',
+      fullOnly: false,
+    };
   }
   if (path === '/channels') {
-    return { view: 'channels', videoId: '', t: 0, channelId: '', channel: '', query: '' };
+    return {
+      view: 'channels',
+      videoId: '',
+      t: 0,
+      channelId: '',
+      channel: '',
+      query: '',
+      sort: 'random',
+      cat: 'all',
+      genre: 'all',
+      fullOnly: false,
+    };
   }
   if (path.startsWith('/channel/')) {
     const seg = path.slice('/channel/'.length).replace(/\/+$/, '');
@@ -108,13 +147,39 @@ function parseRouteFromLocation(): {
       // ignore
     }
     if (decoded) {
-      return { view: 'channel', videoId: '', t: 0, channelId: decoded, channel: '', query: '' };
+      return {
+        view: 'channel',
+        videoId: '',
+        t: 0,
+        channelId: decoded,
+        channel: '',
+        query: '',
+        sort: 'random',
+        cat: 'all',
+        genre: 'all',
+        fullOnly: false,
+      };
     }
   }
-  return { view: 'home', videoId: '', t: 0, channelId: '', channel, query };
+  if (path === '/library' || sort === 'saved' || sort === 'history') {
+    return {
+      view: 'library',
+      videoId: '',
+      t: 0,
+      channelId: '',
+      channel,
+      query,
+      sort: sort === 'history' ? 'history' : 'saved',
+      cat: 'all',
+      genre: 'all',
+      fullOnly: false,
+    };
+  }
+  return { view: 'home', videoId: '', t: 0, channelId: '', channel, query, sort, cat, genre, fullOnly };
 }
 
 export function App() {
+  const viewport = useViewportClass();
   const initialRoute = useMemo(() => parseRouteFromLocation(), []);
 
   const [allFilms, setAllFilms] = useState<Film[]>(FALLBACK_SEED_FILMS);
@@ -124,9 +189,13 @@ export function App() {
     ...DEFAULT_FILTERS,
     channel: initialRoute.channel,
     query: initialRoute.query,
+    sort: initialRoute.sort,
+    cat: initialRoute.cat,
+    genre: initialRoute.genre,
+    fullOnly: initialRoute.fullOnly,
   }));
 
-  const [routeView, setRouteView] = useState<'home' | 'watch' | 'channels' | 'channel'>(initialRoute.view);
+  const [routeView, setRouteView] = useState<RouteView>(initialRoute.view);
   const [channelRouteId, setChannelRouteId] = useState<string>(initialRoute.channelId);
   const [watchVideoId, setWatchVideoId] = useState<string>(initialRoute.videoId);
   const [watchInitialTime, setWatchInitialTime] = useState<number>(initialRoute.t);
@@ -155,18 +224,15 @@ export function App() {
   const [externalSeekSec, setExternalSeekSec] = useState<{ sec: number; nonce: number } | null>(null);
   const [sleepMinutes, setSleepMinutes] = useState<number>(0);
 
-  // Layout UI states: separate desktop persistent rail from overlay/mobile drawer
+  // Adaptive navigation states
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' && initialRoute.view !== 'watch' ? window.innerWidth > 1024 : false
+    typeof window !== 'undefined' && initialRoute.view !== 'watch' ? window.innerWidth >= 1180 : false
   );
-  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
-  );
+  const [isSearchSheetOpen, setIsSearchSheetOpen] = useState(false);
 
   // Catalog metadata
   const [manifestCategories, setManifestCategories] = useState<Record<string, number>>({});
   const [onlineCount, setOnlineCount] = useState(48);
-  // false = this server has no Invidious / KV-Tube video backend configured yet
   const [backendConfigured, setBackendConfigured] = useState(true);
   const [hotCounts, setHotCounts] = useState<Record<string, number>>({});
   const [ratings, setRatings] = useState<Record<string, { s: number; n: number }>>({});
@@ -188,13 +254,33 @@ export function App() {
       return [];
     }
   });
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
 
   const chipBarRef = useRef<HTMLDivElement>(null);
   const loadMoreTriggerRef = useRef<HTMLDivElement>(null);
 
-  // Lock dark Materialious theme cleanly
+  // Close overlay drawer automatically when resizing down out of desktop
+  const prevViewportModeRef = useRef(viewport.mode);
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'dark');
+    const prevMode = prevViewportModeRef.current;
+    prevViewportModeRef.current = viewport.mode;
+    if (prevMode === 'desktop' && viewport.mode !== 'desktop') {
+      setIsSidebarOpen(false);
+    } else if (prevMode !== 'desktop' && viewport.mode === 'desktop' && routeView !== 'watch') {
+      setIsSidebarOpen(true);
+    }
+  }, [viewport.mode, routeView]);
+
+  // Desktop Cmd+\ / Ctrl+\ shortcut for sidebar toggle
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+        e.preventDefault();
+        setIsSidebarOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   // Sleep timer shutdown
@@ -210,20 +296,6 @@ export function App() {
     return () => clearTimeout(timer);
   }, [sleepMinutes]);
 
-  // Responsive listener: auto-close overlay drawer when switching down to mobile
-  useEffect(() => {
-    const onResize = () => {
-      const mobile = window.innerWidth <= 768;
-      setIsMobileViewport((prev) => {
-        if (!prev && mobile) setIsSidebarOpen(false);
-        return mobile;
-      });
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  // Merge catalog helper (avoids unnecessary re-renders if no new/updated films arrived)
   const mergeFilmsIntoCatalog = useCallback((incoming: Film[]) => {
     if (!Array.isArray(incoming) || incoming.length === 0) return;
     setAllFilms((prev) => {
@@ -257,7 +329,6 @@ export function App() {
     });
   }, []);
 
-  // Refresh latest released / auto-crawled films & manifest counts
   const syncLatestCatalog = useCallback(async () => {
     try {
       const [mfRes, latestRes] = await Promise.allSettled([
@@ -275,7 +346,6 @@ export function App() {
     }
   }, [mergeFilmsIntoCatalog]);
 
-  // Fast staged boot + periodic background auto-refresh for latest crawled releases
   useEffect(() => {
     let cancelled = false;
     let lastSyncAt = Date.now();
@@ -292,8 +362,7 @@ export function App() {
         }
 
         if (!cancelled && initialRes.status === 'fulfilled' && initialRes.value?.items) {
-          const items = initialRes.value.items as Film[];
-          mergeFilmsIntoCatalog(items);
+          mergeFilmsIntoCatalog(initialRes.value.items as Film[]);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -352,7 +421,6 @@ export function App() {
     };
   }, [mergeFilmsIntoCatalog, syncLatestCatalog]);
 
-  // Sync activeFilm for direct `/watch?v=...` entry
   useEffect(() => {
     if (!watchVideoId) return;
     const match = allFilms.find((f) => f.id === watchVideoId);
@@ -368,7 +436,6 @@ export function App() {
     }
   }, [watchVideoId, allFilms]);
 
-  // Handle browser Back / Forward buttons cleanly
   useEffect(() => {
     const onPopState = () => {
       const parsed = parseRouteFromLocation();
@@ -383,8 +450,20 @@ export function App() {
       } else if (parsed.view === 'channel' && parsed.channelId) {
         setRouteView('channel');
         setChannelRouteId(parsed.channelId);
+      } else if (parsed.view === 'library') {
+        setRouteView('library');
+        setFiltersState((prev) => ({ ...prev, sort: parsed.sort }));
       } else {
         setRouteView('home');
+        setFiltersState((prev) => ({
+          ...prev,
+          sort: parsed.sort,
+          cat: parsed.cat,
+          genre: parsed.genre,
+          fullOnly: parsed.fullOnly,
+          query: parsed.query,
+          channel: parsed.channel,
+        }));
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -408,9 +487,18 @@ export function App() {
     });
   }, []);
 
+  const clearHistory = useCallback(() => {
+    setHistoryIds([]);
+    setConfirmClearHistory(false);
+    try {
+      localStorage.removeItem('phimaihot_history');
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const handleOpenWatch = useCallback(
     (picked: Film, seekSec = 0) => {
-      // Stacked grid cards carry merged rank/views; open the real first episode instead.
       const film = picked.stackedEpisodes?.[0] ?? picked;
       setIsSidebarOpen(false);
       setActiveFilm(film);
@@ -431,7 +519,7 @@ export function App() {
     if (!channelName) return;
     setChannelRouteId(channelName);
     setRouteView('channel');
-    if (window.innerWidth <= 1024) setIsSidebarOpen(false);
+    if (window.innerWidth < 1180) setIsSidebarOpen(false);
     const url = `/channel/${encodeURIComponent(channelName)}`;
     if (window.location.pathname !== url) {
       window.history.pushState({ view: 'channel', channelId: channelName }, '', url);
@@ -441,21 +529,53 @@ export function App() {
 
   const handleOpenChannels = useCallback(() => {
     setRouteView('channels');
-    if (window.innerWidth <= 1024) setIsSidebarOpen(false);
+    if (window.innerWidth < 1180) setIsSidebarOpen(false);
     if (window.location.pathname !== '/channels') {
       window.history.pushState({ view: 'channels' }, '', '/channels');
     }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
-  const handleGoHome = useCallback(() => {
+  const handleOpenLibrary = useCallback(
+    (tab: 'saved' | 'history' = 'saved') => {
+      setConfirmClearHistory(false);
+      setFilters({ sort: tab, cat: 'all', genre: 'all', fullOnly: false, channel: '', query: '' });
+      setRouteView('library');
+      if (window.innerWidth < 1180) setIsSidebarOpen(false);
+      const url = `/?sort=${tab}`;
+      if (`${window.location.pathname}${window.location.search}` !== url) {
+        window.history.pushState({ view: 'library', tab }, '', url);
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    },
+    [setFilters]
+  );
+
+  const handleGoHome = useCallback((targetUrl = '/') => {
     setRouteView('home');
-    setIsSidebarOpen(window.innerWidth > 1024);
-    if (window.location.pathname !== '/') {
-      window.history.pushState({ view: 'home' }, '', '/');
+    setIsSidebarOpen(window.innerWidth >= 1180);
+    if (`${window.location.pathname}${window.location.search}` !== targetUrl) {
+      window.history.pushState({ view: 'home' }, '', targetUrl);
     }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
+
+  const handleSelectTopTab = useCallback(
+    (tab: TopTabId) => {
+      if (tab === 'home') {
+        setFilters(DEFAULT_FILTERS);
+        handleGoHome('/');
+      } else if (tab === 'channels') {
+        handleOpenChannels();
+      } else if (tab === 'hot') {
+        setFilters({ ...DEFAULT_FILTERS, sort: 'hot' });
+        handleGoHome('/?sort=hot');
+      } else if (tab === 'library') {
+        handleOpenLibrary(filters.sort === 'history' ? 'history' : 'saved');
+      }
+    },
+    [setFilters, handleGoHome, handleOpenChannels, handleOpenLibrary, filters.sort]
+  );
 
   const toggleSave = useCallback((id: string) => {
     setSavedIds((prev) => {
@@ -479,8 +599,12 @@ export function App() {
       if (filters.genre !== 'all' && !genreMatch(f, filters.genre)) return false;
       if (filters.fullOnly && !/full|trọn/i.test(f.dur || '')) return false;
       if (filters.channel && f.channel !== filters.channel) return false;
-      if (filters.sort === 'saved' && !savedIds.has(f.id)) return false;
-      if (filters.sort === 'history' && !historyIds.includes(f.id)) return false;
+      if ((routeView === 'library' && filters.sort === 'saved') || filters.sort === 'saved') {
+        if (!savedIds.has(f.id)) return false;
+      }
+      if ((routeView === 'library' && filters.sort === 'history') || filters.sort === 'history') {
+        if (!historyIds.includes(f.id)) return false;
+      }
       if (q) {
         const hay = `${f.title} ${f.channel} ${f.blurb} ${(f.tags || []).join(' ')} ${f.tool}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -489,7 +613,9 @@ export function App() {
     });
 
     if (filters.sort === 'hot') {
-      list = [...list].sort((a, b) => (hotCounts[b.id] || 0) - (hotCounts[a.id] || 0) || viewsNumber(b) - viewsNumber(a));
+      list = [...list].sort(
+        (a, b) => (hotCounts[b.id] || 0) - (hotCounts[a.id] || 0) || viewsNumber(b) - viewsNumber(a)
+      );
     } else if (filters.sort === 'topview') {
       list = [...list].sort((a, b) => viewsNumber(b) - viewsNumber(a));
     } else if (filters.sort === 'history') {
@@ -500,16 +626,14 @@ export function App() {
     }
 
     return list;
-  }, [allFilms, filters, savedIds, historyIds, hotCounts]);
+  }, [allFilms, filters, routeView, savedIds, historyIds, hotCounts]);
 
-  // Home grid: every multi-episode series collapsed into one stacked card.
   const gridFilms = useMemo(() => stackSeriesForGrid(filteredFilms), [filteredFilms]);
-
   const visibleFilms = useMemo(() => gridFilms.slice(0, shownCount), [gridFilms, shownCount]);
   const hasMore = shownCount < gridFilms.length;
 
   useEffect(() => {
-    if (routeView !== 'home' || !hasMore) return;
+    if ((routeView !== 'home' && routeView !== 'library') || !hasMore) return;
     const el = loadMoreTriggerRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const obs = new IntersectionObserver(
@@ -532,10 +656,19 @@ export function App() {
   }, [manifestCategories, allFilms]);
 
   const quickChips = [
-    { id: 'all', label: 'Tất cả', active: filters.cat === 'all' && filters.genre === 'all' && filters.sort !== 'hot' && !filters.fullOnly && !filters.channel },
+    {
+      id: 'all',
+      label: 'Tất cả',
+      active:
+        filters.cat === 'all' &&
+        filters.genre === 'all' &&
+        filters.sort !== 'hot' &&
+        !filters.fullOnly &&
+        !filters.channel,
+    },
     { id: 'hot', label: 'Đang thịnh hành', active: filters.sort === 'hot' },
     { id: 'full', label: 'Trọn bộ FULL', active: filters.fullOnly },
-    { id: 'cat:ngan', label: 'Phim ngắn & Short Drama', active: filters.cat === 'ngan' },
+    { id: 'cat:ngan', label: 'Phim ngắn', active: filters.cat === 'ngan' },
     { id: 'cat:trung', label: CAT_LABEL.trung, active: filters.cat === 'trung' },
     { id: 'cat:hoathinh', label: CAT_LABEL.hoathinh, active: filters.cat === 'hoathinh' },
     { id: 'cat:fantasy', label: CAT_LABEL.fantasy, active: filters.cat === 'fantasy' },
@@ -565,12 +698,13 @@ export function App() {
     }
   };
 
-  // Position of the active film in the stacked grid (matches its series stack too).
   const currentFilmIndex = useMemo(
     () =>
       activeFilm
         ? gridFilms.findIndex(
-            (f) => f.id === activeFilm.id || Boolean(f.stackedEpisodes?.some((ep) => ep.id === activeFilm.id))
+            (f) =>
+              f.id === activeFilm.id ||
+              Boolean(f.stackedEpisodes?.some((ep) => ep.id === activeFilm.id))
           )
         : -1,
     [activeFilm, gridFilms]
@@ -583,7 +717,6 @@ export function App() {
 
   const fetchedSeriesIdsRef = useRef<Set<string>>(new Set());
 
-  // Automatically discover missing episodes for episodic movies currently being watched
   useEffect(() => {
     if (routeView !== 'watch' || !activeFilm) return;
     const epInfo = getEpisodeInfo(activeFilm.title, activeFilm.channel);
@@ -605,11 +738,17 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [routeView, activeFilm?.id, activeFilm?.title, activeFilm?.channel, activeSeriesEpisodes.length, mergeFilmsIntoCatalog]);
+  }, [
+    routeView,
+    activeFilm?.id,
+    activeFilm?.title,
+    activeFilm?.channel,
+    activeSeriesEpisodes.length,
+    mergeFilmsIntoCatalog,
+  ]);
 
   const handleNextFilm = useCallback(() => {
     if (!activeFilm) return;
-    // 1. Always play the next sequential episode of the same movie (Tập 1 -> Tập 2 -> Tập 3...)
     if (activeSeriesEpisodes.length > 1) {
       const epIdx = activeSeriesEpisodes.findIndex((e) => e.id === activeFilm.id);
       if (epIdx >= 0 && epIdx + 1 < activeSeriesEpisodes.length) {
@@ -624,7 +763,6 @@ export function App() {
       }
     }
 
-    // 2. After finishing the last episode (or on standalone films), advance to the next different film
     if (gridFilms.length === 0) return;
     const sameSeriesIds = new Set(activeSeriesEpisodes.map((e) => e.id));
     const startIdx = currentFilmIndex >= 0 ? currentFilmIndex : -1;
@@ -643,8 +781,7 @@ export function App() {
     if (activeSeriesEpisodes.length > 1) {
       const epIdx = activeSeriesEpisodes.findIndex((e) => e.id === activeFilm.id);
       if (epIdx > 0) {
-        const prevEp = activeSeriesEpisodes[epIdx - 1];
-        handleOpenWatch(prevEp, 0);
+        handleOpenWatch(activeSeriesEpisodes[epIdx - 1], 0);
         return;
       }
     }
@@ -654,24 +791,64 @@ export function App() {
   }, [activeFilm, activeSeriesEpisodes, gridFilms, currentFilmIndex, handleOpenWatch]);
 
   const isWatchMode = routeView === 'watch' && Boolean(activeFilm);
+  const activeTopTab: TopTabId =
+    routeView === 'channels' || routeView === 'channel'
+      ? 'channels'
+      : routeView === 'library' || filters.sort === 'saved' || filters.sort === 'history'
+        ? 'library'
+        : filters.sort === 'hot'
+          ? 'hot'
+          : 'home';
+
+  const isUnfilteredHome =
+    routeView === 'home' &&
+    !filters.query.trim() &&
+    filters.cat === 'all' &&
+    filters.genre === 'all' &&
+    !filters.fullOnly &&
+    !filters.channel &&
+    filters.sort === 'random';
+
+  const heroCandidates = useMemo(() => {
+    const sortedByHotOrRank = [...allFilms].sort(
+      (a, b) => (hotCounts[b.id] || 0) - (hotCounts[a.id] || 0) || b.rank - a.rank
+    );
+    return stackSeriesForGrid(sortedByHotOrRank).slice(0, 4);
+  }, [allFilms, hotCounts]);
+
+  const mainClasses = [
+    'apple-main',
+    viewport.mode === 'desktop' && isSidebarOpen && !isWatchMode ? 'has-desktop-sidebar' : '',
+    viewport.mode === 'phone' ? 'is-phone' : '',
+    viewport.mode === 'foldable-rail' ? 'is-foldable-rail' : '',
+    isWatchMode ? 'is-watch' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: 'var(--color-background-body, #0d0e14)', color: 'var(--color-text-primary, #f4f4f6)' }}>
+    <div style={{ minHeight: '100dvh', backgroundColor: 'var(--bg-canvas)', color: 'var(--label-primary)' }}>
+      <a href="#main-content" className="apple-skip-link">
+        Chuyển đến nội dung chính
+      </a>
+
       <Header
+        viewportMode={viewport.mode}
+        activeTab={activeTopTab}
+        isWatchMode={isWatchMode}
         query={filters.query}
         onQueryChange={(q) => {
           setFilters({ query: q });
-          if (isWatchMode && q.trim()) handleGoHome();
+          if (routeView !== 'home' && q.trim()) handleGoHome();
         }}
         onSubmitSearch={(q) => {
           setFilters({ query: q });
           handleGoHome();
         }}
         onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
-        onGoHome={() => {
-          setFilters(DEFAULT_FILTERS);
-          handleGoHome();
-        }}
+        onOpenSearchSheet={() => setIsSearchSheetOpen(true)}
+        onSelectTab={handleSelectTopTab}
+        onOpenChannel={handleOpenChannel}
         allFilms={allFilms}
         onSelectFilm={(f) => handleOpenWatch(f)}
         onlineCount={onlineCount}
@@ -679,29 +856,29 @@ export function App() {
 
       <Sidebar
         isOpen={isSidebarOpen}
-        isOverlayMode={isWatchMode || isMobileViewport}
+        isOverlayMode={isWatchMode || viewport.mode !== 'desktop'}
         onClose={() => setIsSidebarOpen(false)}
         activeView={routeView}
         activeChannelName={channelRouteId}
         filters={filters}
         categories={categories}
         allFilms={allFilms}
+        savedCount={savedIds.size}
+        historyCount={historyIds.length}
         onSelectFilter={(patch) => setFilters(patch)}
-        onGoHome={handleGoHome}
+        onGoHome={() => handleGoHome('/')}
         onOpenChannels={handleOpenChannels}
         onOpenChannel={handleOpenChannel}
+        onOpenLibrary={handleOpenLibrary}
       />
 
-      <main
-        className={`yt-main-content ${
-          isWatchMode
-            ? 'watch-mode'
-            : isSidebarOpen && !isMobileViewport
-              ? 'sidebar-expanded'
-              : 'sidebar-collapsed'
-        }`}
-      >
-        {!backendConfigured && <BackendSetupNotice />}
+      <main id="main-content" className={mainClasses}>
+        {!backendConfigured && (
+          <div className="apple-page-container" style={{ paddingBottom: 0 }}>
+            <BackendSetupNotice />
+          </div>
+        )}
+
         {isWatchMode && activeFilm ? (
           <WatchPage
             film={activeFilm}
@@ -712,10 +889,10 @@ export function App() {
             onToggleSave={toggleSave}
             onSelectFilm={(f) => handleOpenWatch(f)}
             onOpenChannel={handleOpenChannel}
-            onBackHome={handleGoHome}
+            onBackHome={() => handleGoHome('/')}
             onFilterByPatch={(patch) => {
               setFilters(patch);
-              handleGoHome();
+              handleGoHome('/');
             }}
             onSeekToSec={(sec) => setExternalSeekSec({ sec, nonce: Date.now() })}
             onRateSuccess={(id, nextRating) => setRatings((prev) => ({ ...prev, [id]: nextRating }))}
@@ -724,7 +901,7 @@ export function App() {
         ) : routeView === 'channels' ? (
           <ChannelsDirectoryPage
             onOpenChannel={handleOpenChannel}
-            onBackHome={handleGoHome}
+            onBackHome={() => handleGoHome('/')}
           />
         ) : routeView === 'channel' && channelRouteId ? (
           <ChannelPage
@@ -734,144 +911,97 @@ export function App() {
             onToggleSave={toggleSave}
             onOpenFilm={(f) => handleOpenWatch(f)}
             onOpenChannel={handleOpenChannel}
-            onBackHome={handleGoHome}
+            onBackHome={() => handleGoHome('/')}
             onOpenDirectory={handleOpenChannels}
           />
-        ) : (
-          <div className="yt-home-grid-wrapper">
-            {/* Cinema Screening Header Strip (No Kicker above Heading) */}
+        ) : routeView === 'library' ? (
+          <div className="apple-page-container">
             <div className="phimai-screening-bar">
               <div className="phimai-home-heading-group">
-                <Heading level={1} className="phimai-home-heading">
-                  {filters.sort === 'saved'
-                    ? 'Phim Đã Lưu'
-                    : filters.sort === 'history'
-                      ? 'Lịch Sử Đã Xem'
-                      : filters.channel
-                        ? filters.channel
-                        : filters.cat !== 'all'
-                          ? CAT_LABEL[filters.cat] || filters.cat
-                          : 'Kho Phim AI Chọn Lọc'}
-                </Heading>
-                <Text size="sm" color="secondary" hasTabularNumbers>
-                  {gridFilms.length.toLocaleString('vi-VN')} tựa phim
-                </Text>
+                <h1 className="phimai-home-heading">Thư viện của bạn</h1>
+                <span className="phimai-home-count phimai-tabular">
+                  {gridFilms.length.toLocaleString('vi-VN')} phim
+                </span>
               </div>
 
-              <div className="phimai-sort-scroll">
-                <SegmentedControl
-                  size={isMobileViewport ? 'sm' : 'md'}
-                  label="Sắp xếp danh sách phim"
-                  value={
-                    filters.sort === 'hot' || filters.sort === 'new' || filters.sort === 'topview'
-                      ? filters.sort
-                      : 'random'
-                  }
-                  onChange={(nextSort) =>
-                    setFilters({ sort: nextSort as FilterState['sort'] })
-                  }
-                >
-                  <SegmentedControlItem value="random" label="Đề xuất" />
-                  <SegmentedControlItem value="hot" label="Thịnh hành" />
-                  <SegmentedControlItem value="new" label="Mới nhất" />
-                  <SegmentedControlItem value="topview" label="Nhiều xem" />
-                </SegmentedControl>
-              </div>
-            </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <AppleSegmentedControl
+                  size={viewport.mode === 'phone' ? 'sm' : 'md'}
+                  label="Chế độ thư viện"
+                  value={filters.sort === 'history' ? 'history' : 'saved'}
+                  onChange={(nextTab) => handleOpenLibrary(nextTab)}
+                  options={[
+                    { value: 'saved', label: `Đã lưu (${savedIds.size})` },
+                    { value: 'history', label: `Lịch sử (${historyIds.length})` },
+                  ]}
+                />
 
-            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '18px', position: 'relative' }}>
-              <div ref={chipBarRef} className="yt-chip-bar" style={{ flex: 1 }}>
-                {quickChips.map((chip) => (
-                  <button
-                    type="button"
-                    key={chip.id}
-                    onClick={() => handleChipClick(chip.id)}
-                    className={`yt-filter-chip ${chip.active ? 'active' : ''}`}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-                {filters.channel && (
-                  <button
-                    type="button"
-                    onClick={() => setFilters({ channel: '' })}
-                    className="yt-filter-chip active"
-                  >
-                    Kênh: {filters.channel} ✕
-                  </button>
+                {filters.sort === 'history' && historyIds.length > 0 && (
+                  confirmClearHistory ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <AppleButton
+                        variant="primary"
+                        size="sm"
+                        pill
+                        label="Xác nhận xóa"
+                        onClick={clearHistory}
+                      />
+                      <AppleButton
+                        variant="secondary"
+                        size="sm"
+                        pill
+                        label="Hủy"
+                        onClick={() => setConfirmClearHistory(false)}
+                      />
+                    </div>
+                  ) : (
+                    <AppleButton
+                      variant="secondary"
+                      size="sm"
+                      pill
+                      label="Xóa lịch sử"
+                      icon={<Trash2 size={14} strokeWidth={2} />}
+                      onClick={() => setConfirmClearHistory(true)}
+                    />
+                  )
                 )}
               </div>
-              <div className="hidden-mobile" style={{ marginLeft: '8px', flexShrink: 0 }}>
-                <IconButton
-                  variant="secondary"
-                  size="sm"
-                  label="Xem thêm thẻ"
-                  tooltip="Xem thêm thể loại"
-                  onClick={() => chipBarRef.current?.scrollBy({ left: 220, behavior: 'smooth' })}
-                  icon={<ChevronRight size={16} strokeWidth={1.75} />}
-                />
-              </div>
             </div>
 
-            {(filters.query || filters.channel || filters.sort === 'saved' || filters.sort === 'history') && (
-              <div
-                style={{
-                  marginBottom: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                }}
-              >
-                <Text size="sm" color="secondary" hasTabularNumbers>
-                  Tìm thấy <strong style={{ color: 'var(--color-text-primary)' }}>{gridFilms.length}</strong> bộ phim
-                  {filters.channel ? ` từ kênh "${filters.channel}"` : ''}
-                  {filters.query ? ` cho "${filters.query}"` : ''}
-                </Text>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  label="Đặt lại bộ lọc"
-                  icon={<RotateCcw size={14} strokeWidth={1.75} />}
-                  onClick={() => setFilters(DEFAULT_FILTERS)}
-                />
-              </div>
-            )}
-
-            {loading && visibleFilms.length === 0 ? (
-              <div className="yt-home-video-grid">
-                {Array.from({ length: 12 }).map((_, i) => (
-                  <div key={i} className="yt-video-card-container">
-                    <Skeleton width="100%" height={176} radius={2} index={i} />
-                    <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-                      <Skeleton width={36} height={36} radius="rounded" index={i} />
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        <Skeleton width="92%" height={15} radius={1} index={i} />
-                        <Skeleton width="64%" height={12} radius={1} index={i} />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : visibleFilms.length === 0 ? (
-              <div style={{ padding: '48px 16px' }}>
-                <EmptyState
-                  icon={<FilmIcon size={34} strokeWidth={1.75} />}
-                  title="Không tìm thấy phim phù hợp"
-                  description="Thử từ khóa khác hoặc đặt lại bộ lọc để quay về toàn bộ danh mục phim AI."
+            {visibleFilms.length === 0 ? (
+              <div style={{ padding: '40px 8px' }}>
+                <AppleEmptyState
+                  icon={
+                    filters.sort === 'history' ? (
+                      <History size={28} strokeWidth={1.8} />
+                    ) : (
+                      <Bookmark size={28} strokeWidth={1.8} />
+                    )
+                  }
+                  title={
+                    filters.sort === 'history'
+                      ? 'Chưa có lịch sử xem'
+                      : 'Chưa có phim đã lưu'
+                  }
+                  description={
+                    filters.sort === 'history'
+                      ? 'Các bộ phim AI bạn mở xem sẽ tự động xuất hiện tại đây để tiếp tục bất cứ lúc nào.'
+                      : 'Nhấn biểu tượng lưu trên thẻ phim hoặc trong trang xem để đưa vào danh sách Xem sau.'
+                  }
                   actions={
-                    <Button
+                    <AppleButton
                       variant="primary"
-                      label={`Xem toàn bộ ${allFilms.length} phim`}
-                      onClick={() => setFilters(DEFAULT_FILTERS)}
+                      size="md"
+                      pill
+                      label="Khám phá kho phim"
+                      onClick={() => handleSelectTopTab('home')}
                     />
                   }
                 />
               </div>
             ) : (
               <>
-                <div className="yt-home-video-grid">
+                <div className="phimai-video-grid">
                   {visibleFilms.map((film) => (
                     <VideoCard
                       key={film.id}
@@ -884,10 +1014,177 @@ export function App() {
                   ))}
                 </div>
                 {hasMore && (
-                  <div ref={loadMoreTriggerRef} style={{ padding: '28px', textAlign: 'center' }}>
-                    <Button
+                  <div ref={loadMoreTriggerRef} style={{ padding: '24px 0', textAlign: 'center' }}>
+                    <AppleButton
                       variant="secondary"
                       size="md"
+                      pill
+                      label={`Tải thêm (${gridFilms.length - visibleFilms.length} phim)`}
+                      onClick={() => setShownCount((c) => c + 30)}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="apple-page-container">
+            {isUnfilteredHome && heroCandidates.length > 0 && (
+              <HeroShowcase
+                films={heroCandidates}
+                savedIds={savedIds}
+                onOpenFilm={(f) => handleOpenWatch(f)}
+                onToggleSave={toggleSave}
+              />
+            )}
+
+            <div className="phimai-screening-bar">
+              <div className="phimai-home-heading-group">
+                <h1 className="phimai-home-heading">
+                  {filters.channel
+                    ? filters.channel
+                    : filters.sort === 'hot' && filters.cat === 'all'
+                      ? 'Đang Thịnh Hành'
+                      : filters.cat !== 'all'
+                        ? CAT_LABEL[filters.cat] || filters.cat
+                        : 'Kho Phim AI Chọn Lọc'}
+                </h1>
+                <span className="phimai-home-count phimai-tabular">
+                  {gridFilms.length.toLocaleString('vi-VN')} tựa phim
+                </span>
+              </div>
+
+              <AppleSegmentedControl
+                size={viewport.mode === 'phone' ? 'sm' : 'md'}
+                label="Sắp xếp danh sách phim"
+                value={
+                  filters.sort === 'hot' || filters.sort === 'new' || filters.sort === 'topview'
+                    ? filters.sort
+                    : 'random'
+                }
+                onChange={(nextSort) => setFilters({ sort: nextSort })}
+                options={[
+                  { value: 'random', label: 'Đề xuất' },
+                  { value: 'hot', label: 'Thịnh hành' },
+                  { value: 'new', label: 'Mới nhất' },
+                  { value: 'topview', label: 'Nhiều xem' },
+                ]}
+              />
+            </div>
+
+            <div className="phimai-chip-rail-wrap">
+              <div ref={chipBarRef} className="phimai-chip-rail">
+                {quickChips.map((chip) => (
+                  <button
+                    type="button"
+                    key={chip.id}
+                    onClick={() => handleChipClick(chip.id)}
+                    className={`phimai-filter-chip${chip.active ? ' is-active' : ''}`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+                {filters.channel && (
+                  <button
+                    type="button"
+                    onClick={() => setFilters({ channel: '' })}
+                    className="phimai-filter-chip is-active"
+                  >
+                    Kênh: {filters.channel} ✕
+                  </button>
+                )}
+              </div>
+
+              {viewport.mode !== 'phone' && (
+                <AppleIconButton
+                  variant="secondary"
+                  size="sm"
+                  label="Cuộn thêm thể loại"
+                  onClick={() => chipBarRef.current?.scrollBy({ left: 240, behavior: 'smooth' })}
+                  icon={<ChevronRight size={16} strokeWidth={2} />}
+                />
+              )}
+            </div>
+
+            {(filters.query || filters.channel || filters.cat !== 'all' || filters.genre !== 'all' || filters.fullOnly) && (
+              <div
+                style={{
+                  marginBottom: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                }}
+              >
+                <span className="phimai-tabular" style={{ fontSize: '13.5px', color: 'var(--label-secondary)' }}>
+                  Hiển thị <strong style={{ color: 'var(--label-primary)' }}>{gridFilms.length}</strong> bộ phim
+                  {filters.channel ? ` từ kênh "${filters.channel}"` : ''}
+                  {filters.query ? ` cho "${filters.query}"` : ''}
+                </span>
+                <AppleButton
+                  variant="ghost"
+                  size="sm"
+                  pill
+                  label="Đặt lại bộ lọc"
+                  icon={<RotateCcw size={14} strokeWidth={2} />}
+                  onClick={() => setFilters(DEFAULT_FILTERS)}
+                />
+              </div>
+            )}
+
+            {loading && visibleFilms.length === 0 ? (
+              <div className="phimai-video-grid">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div key={i} className="phimai-card">
+                    <AppleSkeleton width="100%" height={172} radius={12} />
+                    <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+                      <AppleSkeleton width={36} height={36} radius="50%" />
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <AppleSkeleton width="90%" height={15} radius={6} />
+                        <AppleSkeleton width="62%" height={12} radius={6} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : visibleFilms.length === 0 ? (
+              <div style={{ padding: '36px 8px' }}>
+                <AppleEmptyState
+                  icon={<FilmIcon size={30} strokeWidth={1.8} />}
+                  title="Không tìm thấy phim phù hợp"
+                  description="Thử từ khóa khác hoặc đặt lại bộ lọc để quay về toàn bộ danh mục phim AI."
+                  actions={
+                    <AppleButton
+                      variant="primary"
+                      size="md"
+                      pill
+                      label={`Xem toàn bộ ${allFilms.length} phim`}
+                      onClick={() => setFilters(DEFAULT_FILTERS)}
+                    />
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <div className="phimai-video-grid">
+                  {visibleFilms.map((film) => (
+                    <VideoCard
+                      key={film.id}
+                      film={film}
+                      saved={savedIds.has(film.id)}
+                      onToggleSave={toggleSave}
+                      onOpenFilm={(f) => handleOpenWatch(f)}
+                      onFilterChannel={(ch) => handleOpenChannel(ch)}
+                    />
+                  ))}
+                </div>
+                {hasMore && (
+                  <div ref={loadMoreTriggerRef} style={{ padding: '26px 0', textAlign: 'center' }}>
+                    <AppleButton
+                      variant="secondary"
+                      size="md"
+                      pill
                       label={`Tải thêm phim (${gridFilms.length - visibleFilms.length} phim còn lại)`}
                       onClick={() => setShownCount((c) => c + 30)}
                     />
@@ -900,30 +1197,32 @@ export function App() {
       </main>
 
       <MobileNav
-        activeView={isWatchMode ? 'watch' : routeView}
-        activeSort={filters.sort}
-        onSelectHome={() => {
-          setFilters(DEFAULT_FILTERS);
-          handleGoHome();
+        viewportMode={viewport.mode}
+        activeTab={activeTopTab}
+        isWatchMode={isWatchMode}
+        onSelectTab={handleSelectTopTab}
+        onOpenSearch={() => setIsSearchSheetOpen(true)}
+        onOpenMenu={() => setIsSidebarOpen(true)}
+      />
+
+      <SearchSheet
+        isOpen={isSearchSheetOpen}
+        query={filters.query}
+        allFilms={allFilms}
+        onQueryChange={(q) => setFilters({ query: q })}
+        onSubmitSearch={(q) => {
+          setFilters({ query: q });
+          handleGoHome('/');
         }}
-        onSelectChannels={handleOpenChannels}
-        onSelectHot={() => {
-          setFilters({ sort: 'hot' });
-          handleGoHome();
-        }}
-        onSelectSaved={() => {
-          setFilters({ sort: 'saved' });
-          handleGoHome();
-        }}
-        onSelectHistory={() => {
-          setFilters({ sort: 'history' });
-          handleGoHome();
-        }}
+        onSelectFilm={(f) => handleOpenWatch(f)}
+        onOpenChannel={(ch) => handleOpenChannel(ch)}
+        onClose={() => setIsSearchSheetOpen(false)}
       />
 
       <PersistentPlayer
         activeFilm={activeFilm}
         isWatchPage={isWatchMode}
+        viewportMode={viewport.mode}
         initialTimeSec={watchInitialTime}
         sleepMinutes={sleepMinutes}
         onSelectSleepMinutes={setSleepMinutes}

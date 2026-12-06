@@ -1,10 +1,4 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { Avatar } from '@astryxdesign/core/Avatar';
-import { Badge } from '@astryxdesign/core/Badge';
-import { Button } from '@astryxdesign/core/Button';
-import { Heading } from '@astryxdesign/core/Heading';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import {
   Star,
   Bookmark,
@@ -37,6 +31,7 @@ import {
   toggleChannelSubscription,
   SUBSCRIPTIONS_EVENT,
 } from '../services/streamService';
+import { AppleAvatar, AppleBadge, AppleButton } from './AppleUI';
 
 interface CommentItem {
   id: string | number;
@@ -82,7 +77,6 @@ export function WatchPage({
   const [copiedToast, setCopiedToast] = useState(false);
   const [sideFilter, setSideFilter] = useState<'all' | 'cat' | 'channel' | 'full'>('all');
 
-  // Rich detail & comments state
   const [richBlurbLong, setRichBlurbLong] = useState<string>(film.blurbLong || '');
   const [streamMeta, setStreamMeta] = useState<{ title?: string; channel?: string; viewCount?: number }>({});
   const [apiRelated, setApiRelated] = useState<Film[]>([]);
@@ -93,7 +87,9 @@ export function WatchPage({
   const [attachTimestamp, setAttachTimestamp] = useState(true);
   const [postingComment, setPostingComment] = useState(false);
   const [hoverStar, setHoverStar] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 1040 : false
+  );
   const [subscribed, setSubscribed] = useState(() => isChannelSubscribed(film.channel));
   const [discoveringEps, setDiscoveringEps] = useState(false);
   const [discoverMsg, setDiscoverMsg] = useState<string | null>(null);
@@ -107,13 +103,11 @@ export function WatchPage({
   }, [film.channel]);
 
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= 1024);
-    check();
+    const check = () => setIsMobile(window.innerWidth <= 1040);
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  // Keyboard shortcut 't' for Theater Mode
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
@@ -126,7 +120,6 @@ export function WatchPage({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Scroll top & reset description when switching film
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     setExpandedDesc(false);
@@ -135,7 +128,6 @@ export function WatchPage({
     setDiscoverMsg(null);
   }, [film.id, film.blurbLong]);
 
-  // Fetch film detail + comments + record view
   useEffect(() => {
     let cancelled = false;
     setComments([]);
@@ -172,12 +164,12 @@ export function WatchPage({
       .then((data) => {
         if (!cancelled && data && Array.isArray(data.items)) {
           setComments(
-            data.items.map((c: any) => ({
-              id: c.id || Math.random(),
-              name: c.name || c.n || 'Khán giả',
-              text: c.text || c.t || '',
+            data.items.map((c: Record<string, unknown>) => ({
+              id: (c.id as string | number) || Math.random(),
+              name: String(c.name || c.n || 'Khán giả'),
+              text: String(c.text || c.t || ''),
               s: Number(c.s || 0),
-              d: c.d || '',
+              d: String(c.d || ''),
             }))
           );
         }
@@ -189,7 +181,6 @@ export function WatchPage({
     };
   }, [film.id]);
 
-  // Compute merged series episodes sorted strictly by episode order (Tập 1, Tập 2, Tập 3...)
   const seriesEpisodes = useMemo(() => {
     const localEps = getSeriesEpisodes(film, allFilms);
     const byId = new Map<string, Film>();
@@ -219,7 +210,6 @@ export function WatchPage({
     [seriesEpisodes, currentEpIdx]
   );
 
-  // Warm the next episode's stream metadata a few seconds after this one starts, so auto-play-next is instant.
   useEffect(() => {
     if (!nextSeriesEpisode?.id) return;
     return schedulePrefetch(nextSeriesEpisode.id, 5000);
@@ -300,32 +290,24 @@ export function WatchPage({
 
     for (const f of allFilms) {
       if (base.length >= 36) break;
-      if (hasSharedTag(f)) {
-        tryAccept(f, base);
-      }
+      if (hasSharedTag(f)) tryAccept(f, base);
     }
     for (const f of allFilms) {
       if (base.length >= 36) break;
-      if (f.cat === film.cat || f.channel === film.channel) {
-        tryAccept(f, base);
-      }
+      if (f.cat === film.cat || f.channel === film.channel) tryAccept(f, base);
     }
     for (const f of allFilms) {
       if (base.length >= 40) break;
       tryAccept(f, base);
     }
 
-    if (sideFilter === 'cat') {
-      return base.filter((f) => f.cat === film.cat);
-    }
+    if (sideFilter === 'cat') return base.filter((f) => f.cat === film.cat);
     if (sideFilter === 'channel') {
       const sameChFromBase = base.filter((f) => f.channel === film.channel);
       const restSameCh: Film[] = [];
       for (const f of allFilms) {
         if (restSameCh.length >= 30) break;
-        if (f.channel === film.channel) {
-          tryAccept(f, restSameCh);
-        }
+        if (f.channel === film.channel) tryAccept(f, restSameCh);
       }
       const mergedCh = [...sameChFromBase, ...restSameCh];
       return mergedCh.length > 0 ? mergedCh : base;
@@ -336,17 +318,14 @@ export function WatchPage({
       const extraFull: Film[] = [...fullFromBase];
       for (const f of allFilms) {
         if (extraFull.length >= 24) break;
-        if (/full|trọn/i.test(f.dur || '')) {
-          tryAccept(f, extraFull);
-        }
+        if (/full|trọn/i.test(f.dur || '')) tryAccept(f, extraFull);
       }
       return extraFull;
     }
     return base;
   }, [apiRelated, allFilms, film.id, film.title, film.cat, film.channel, film.tags, sideFilter, seriesEpisodes]);
 
-  const avgStars =
-    rating && rating.n > 0 ? (rating.s / rating.n).toFixed(1) : '5.0';
+  const avgStars = rating && rating.n > 0 ? (rating.s / rating.n).toFixed(1) : '5.0';
 
   const handleRate = async (stars: number) => {
     try {
@@ -422,29 +401,17 @@ export function WatchPage({
   };
 
   return (
-    <div style={{ backgroundColor: 'var(--color-background-body, #0d0e14)', color: 'var(--color-text-primary, #f4f4f6)', minHeight: 'calc(100vh - 60px)' }}>
+    <div>
       {/* Theater Mode Top Wide Player Banner */}
       {wideMode && (
-        <div style={{ width: '100%', backgroundColor: '#05060a', display: 'flex', justifyContent: 'center', borderBottom: '1px solid var(--yt-border)' }}>
-          <div style={{ width: '100%', maxWidth: '1750px', aspectRatio: '16/9', maxHeight: 'calc(100vh - 150px)', position: 'relative' }}>
+        <div style={{ width: '100%', backgroundColor: '#000000', display: 'flex', justifyContent: 'center', borderBottom: '1px solid var(--separator)' }}>
+          <div style={{ width: '100%', maxWidth: '1720px', aspectRatio: '16/9', maxHeight: 'calc(100dvh - 140px)', position: 'relative' }}>
             <div id="watch-player-slot" style={{ width: '100%', height: '100%' }} />
           </div>
         </div>
       )}
 
-      <div
-        className="watch-page-container"
-        style={{
-          maxWidth: '1760px',
-          width: '100%',
-          margin: '0 auto',
-          padding: isMobile ? '10px 12px 64px' : '20px 24px 48px',
-          display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1fr) 400px',
-          gap: '24px',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="watch-page-container">
         {/* Left / Main Column */}
         <div className="watch-main" style={{ minWidth: 0, width: '100%' }}>
           {!wideMode && (
@@ -453,98 +420,73 @@ export function WatchPage({
             </div>
           )}
 
-          {/* Clean Navigation Back Row + Title (No eyebrow kickers above Heading) */}
-          <div style={{ marginTop: '14px' }}>
-            <div style={{ marginBottom: '10px' }}>
-              <Button
-                variant="ghost"
-                size="sm"
-                label="Danh sách phim"
-                icon={<ArrowLeft size={14} strokeWidth={1.75} />}
-                onClick={onBackHome}
-              />
+          <div className="watch-main-inner">
+            {/* Back Navigation + Title */}
+            <div style={{ marginTop: '14px' }}>
+              <div style={{ marginBottom: '8px' }}>
+                <AppleButton
+                  variant="ghost"
+                  size="sm"
+                  label="Danh sách phim"
+                  icon={<ArrowLeft size={14} strokeWidth={2} />}
+                  onClick={onBackHome}
+                />
+              </div>
+
+              <h1
+                style={{
+                  fontSize: isMobile ? '18px' : '21px',
+                  fontWeight: 800,
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.3,
+                  color: 'var(--label-primary)',
+                  marginBottom: '8px',
+                }}
+              >
+                {displayTitle}
+              </h1>
+
+              {(film.rank > 0 || film.tool) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                  {film.rank > 0 && (
+                    <span
+                      className="apple-badge apple-badge--accent phimai-tabular"
+                      style={{ fontFamily: 'var(--font-mono)' }}
+                    >
+                      #{film.rank}
+                    </span>
+                  )}
+                  {film.tool && <AppleBadge variant="neutral" label={film.tool} />}
+                </div>
+              )}
             </div>
 
-            <Heading
-              level={1}
-              className="watch-title"
-              weight="bold"
-              style={{
-                margin: '0 0 8px',
-                fontSize: isMobile ? '17px' : '20px',
-                fontFamily: 'var(--font-family-body, "Be Vietnam Pro", sans-serif)',
-                lineHeight: 1.32,
-              }}
-            >
-              {displayTitle}
-            </Heading>
-
-            {/* Metadata pills sit BELOW Heading per No-Kicker Rule */}
-            {(film.rank > 0 || film.tool) && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
-                {film.rank > 0 && (
-                  <span
-                    className="phimai-tabular"
-                    style={{
-                      fontFamily: 'var(--font-family-code, monospace)',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      color: 'var(--color-accent, #ffd875)',
-                      backgroundColor: 'rgba(255, 216, 117, 0.12)',
-                      border: '1px solid rgba(255, 216, 117, 0.28)',
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                    }}
-                  >
-                    #{film.rank}
-                  </span>
-                )}
-                {film.tool && <Badge variant="neutral" label={film.tool} />}
-              </div>
-            )}
-          </div>
-
-          {/* Channel & Action Controls Row */}
-          <div className="watch-meta-container">
-            <div className="watch-channel-group">
-              <div
-                onClick={() => onOpenChannel(displayChannel)}
-                className="watch-channel-link"
-                style={{ cursor: 'pointer' }}
-                title={`Mở trang kênh ${displayChannel}`}
-              >
-                <Avatar
-                  size={40}
-                  name={displayChannel || 'PhimAI'}
-                  alt={displayChannel || 'PhimAI'}
-                  tooltip={false}
-                />
-                <div style={{ minWidth: 0 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      fontWeight: 600,
-                      fontSize: '15px',
-                      color: 'var(--color-text-primary)',
-                    }}
-                  >
-                    <span>{displayChannel}</span>
-                    <BadgeCheck size={14} strokeWidth={1.75} style={{ flexShrink: 0, color: 'var(--color-accent, #ffd875)' }} />
-                  </div>
-                  <div className="phimai-tabular" style={{ fontSize: '12px', color: 'var(--yt-text-muted, #989fb8)' }}>
-                    {channelFilmCount} phim trong kho
+            {/* Channel & Actions Row */}
+            <div className="watch-meta-row">
+              <div className="watch-channel-strip">
+                <div
+                  onClick={() => onOpenChannel(displayChannel)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', minWidth: 0 }}
+                  title={`Mở trang kênh ${displayChannel}`}
+                >
+                  <AppleAvatar size={40} name={displayChannel || 'PhimAI'} alt={displayChannel || 'PhimAI'} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 700, fontSize: '15px', color: 'var(--label-primary)' }}>
+                      <span>{displayChannel}</span>
+                      <BadgeCheck size={14} strokeWidth={2} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                    </div>
+                    <div className="phimai-tabular" style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>
+                      {channelFilmCount} phim trong kho
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="watch-channel-actions">
-                <Button
+                <AppleButton
                   variant={subscribed ? 'secondary' : 'primary'}
-                  size="md"
+                  size="sm"
+                  pill
                   label={subscribed ? 'Đã đăng ký' : 'Đăng ký'}
-                  icon={subscribed ? <Check size={15} strokeWidth={1.75} /> : <UserPlus size={15} strokeWidth={1.75} />}
+                  icon={subscribed ? <Check size={14} strokeWidth={2} /> : <UserPlus size={14} strokeWidth={2} />}
                   onClick={() => {
                     const res = toggleChannelSubscription({
                       name: displayChannel,
@@ -554,358 +496,303 @@ export function WatchPage({
                   }}
                 />
 
-                <Button
+                <AppleButton
                   variant="secondary"
-                  size="md"
+                  size="sm"
+                  pill
                   label="Trang kênh"
                   onClick={() => onOpenChannel(displayChannel)}
                 />
               </div>
-            </div>
 
-            <div className="watch-actions-scroll-strip">
-              {/* Interactive 5-Star Rating Pill */}
-              <div
-                className="phimai-tabular"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  height: '32px',
-                  padding: '0 10px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--yt-surface, #161822)',
-                  border: '1px solid var(--yt-border)',
-                }}
-                title="Chấm điểm bộ phim"
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1px' }}>
-                  {[1, 2, 3, 4, 5].map((star) => {
-                    const active = (hoverStar || Math.round(Number(avgStars))) >= star;
-                    return (
-                      <button
-                        type="button"
-                        key={star}
-                        className="phimai-star-btn"
-                        onMouseEnter={() => setHoverStar(star)}
-                        onMouseLeave={() => setHoverStar(0)}
-                        onClick={() => handleRate(star)}
-                        aria-label={`Đánh giá ${star} sao`}
-                      >
-                        <Star
-                          size={14}
-                          strokeWidth={1.75}
-                          color={active ? '#ffd875' : '#989fb8'}
-                          fill={active ? '#ffd875' : 'none'}
-                        />
-                      </button>
-                    );
-                  })}
+              <div className="watch-actions-strip">
+                {/* 5-Star Rating Pill */}
+                <div className="watch-rating-pill phimai-tabular" title="Chấm điểm bộ phim">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1px' }}>
+                    {[1, 2, 3, 4, 5].map((star) => {
+                      const active = (hoverStar || Math.round(Number(avgStars))) >= star;
+                      return (
+                        <button
+                          type="button"
+                          key={star}
+                          className="phimai-star-btn"
+                          onMouseEnter={() => setHoverStar(star)}
+                          onMouseLeave={() => setHoverStar(0)}
+                          onClick={() => handleRate(star)}
+                          aria-label={`Đánh giá ${star} sao`}
+                        >
+                          <Star
+                            size={15}
+                            strokeWidth={1.9}
+                            color={active ? 'var(--accent)' : 'var(--label-tertiary)'}
+                            fill={active ? 'var(--accent)' : 'none'}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent)' }}>{avgStars}</span>
+                  {rating && rating.n > 0 && (
+                    <span style={{ fontSize: '11.5px', color: 'var(--label-tertiary)' }}>({rating.n})</span>
+                  )}
                 </div>
-                <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#ffd875' }}>{avgStars}</span>
-                {rating && rating.n > 0 && (
-                  <span style={{ fontSize: '11px', color: 'var(--yt-text-muted)' }}>({rating.n})</span>
-                )}
-              </div>
 
-              <ToggleButton
-                size="md"
-                label={saved ? 'Đã lưu' : 'Xem sau'}
-                isPressed={saved}
-                onPressedChange={() => onToggleSave(film.id)}
-                icon={<Bookmark size={15} strokeWidth={1.75} />}
-                pressedIcon={<Bookmark size={15} strokeWidth={1.75} fill="#ffd875" color="#ffd875" />}
-              />
-
-              {!isMobile && (
-                <ToggleButton
-                  size="md"
-                  label={wideMode ? 'Mặc định' : 'Rạp phim'}
-                  tooltip="Chế độ rạp chiếu (t)"
-                  isPressed={wideMode}
-                  onPressedChange={(pressed) => setWideMode(pressed)}
-                  icon={<Maximize2 size={15} strokeWidth={1.75} />}
+                <AppleButton
+                  variant={saved ? 'primary' : 'secondary'}
+                  size="sm"
+                  pill
+                  label={saved ? 'Đã lưu' : 'Xem sau'}
+                  icon={<Bookmark size={14} strokeWidth={2} fill={saved ? 'currentColor' : 'none'} />}
+                  onClick={() => onToggleSave(film.id)}
                 />
-              )}
 
-              <Button
-                variant="secondary"
-                size="md"
-                label={copiedToast ? 'Đã chép link!' : 'Chia sẻ'}
-                icon={<Share2 size={15} strokeWidth={1.75} />}
-                onClick={handleShare}
-              />
-            </div>
-          </div>
+                {!isMobile && (
+                  <AppleButton
+                    variant={wideMode ? 'primary' : 'secondary'}
+                    size="sm"
+                    pill
+                    label={wideMode ? 'Mặc định' : 'Rạp phim'}
+                    title="Chế độ rạp chiếu (t)"
+                    icon={<Maximize2 size={14} strokeWidth={2} />}
+                    onClick={() => setWideMode((v) => !v)}
+                  />
+                )}
 
-          {/* Series Episodes Strip (when movie is multi-part or episodic) */}
-          {(seriesEpisodes.length >= 2 || getEpisodeNumber(film) !== null) && (
-            <div className="phimai-series-panel" data-testid="series-episodes-strip">
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                  marginBottom: '10px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span className="phimai-tabular" style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                    Các phần cùng bộ ({Math.max(seriesEpisodes.length, 1)} tập)
-                  </span>
-                  {nextSeriesEpisode && (
-                    <Badge
-                      variant="yellow"
-                      label={`Tự động phát tiếp: Tập ${getEpisodeNumber(nextSeriesEpisode) ?? currentEpIdx + 2}`}
-                    />
-                  )}
-                  {discoverMsg && (
-                    <Badge variant="success" label={discoverMsg} />
-                  )}
-                </div>
-
-                <Button
+                <AppleButton
                   variant="secondary"
                   size="sm"
-                  data-testid="discover-episodes-btn"
-                  isLoading={discoveringEps}
-                  icon={<RefreshCw size={13} strokeWidth={1.75} />}
-                  label={discoveringEps ? 'Đang tìm tập...' : 'Tìm thêm tập'}
-                  onClick={handleDiscoverMoreEpisodes}
+                  pill
+                  label={copiedToast ? 'Đã chép link!' : 'Chia sẻ'}
+                  icon={<Share2 size={14} strokeWidth={2} />}
+                  onClick={handleShare}
                 />
               </div>
+            </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {(seriesEpisodes.length > 0 ? seriesEpisodes : [film]).map((ep, idx) => (
-                  <button
-                    type="button"
-                    key={ep.id}
-                    data-testid={`series-ep-${idx + 1}`}
-                    onClick={() => onSelectFilm(ep)}
-                    className={`phimai-ep-chip ${ep.id === film.id ? 'active' : ''}`}
-                  >
-                    <span>Tập {getEpisodeNumber(ep) ?? idx + 1}</span>
-                    {ep.dur && (
-                      <span style={{ opacity: ep.id === film.id ? 0.85 : 0.72, fontSize: '11px' }}>
-                        ({ep.dur})
-                      </span>
+            {/* Series Episodes Strip */}
+            {(seriesEpisodes.length >= 2 || getEpisodeNumber(film) !== null) && (
+              <div className="phimai-surface-card" data-testid="series-episodes-strip" style={{ marginTop: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span className="phimai-tabular" style={{ fontSize: '14px', fontWeight: 700, color: 'var(--label-primary)' }}>
+                      Các phần cùng bộ ({Math.max(seriesEpisodes.length, 1)} tập)
+                    </span>
+                    {nextSeriesEpisode && (
+                      <AppleBadge
+                        variant="accent"
+                        label={`Phát tiếp: Tập ${getEpisodeNumber(nextSeriesEpisode) ?? currentEpIdx + 2}`}
+                      />
                     )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Description Box */}
-          <div
-            className="watch-description-box"
-            onClick={() => !expandedDesc && setExpandedDesc(true)}
-            style={{ marginTop: '14px', cursor: expandedDesc ? 'default' : 'pointer' }}
-          >
-            <div className="watch-description-stats phimai-tabular">
-              <span>{formatViewsVN(displayViews)}</span>
-              {film.dur && <span>• {film.dur}</span>}
-              <span>• {CAT_LABEL[film.cat] || film.cat}</span>
-              {film.tool && <span>• {film.tool}</span>}
-            </div>
-
-            <div
-              className="watch-description-text"
-              style={{
-                marginTop: '6px',
-                display: expandedDesc ? 'block' : '-webkit-box',
-                WebkitLineClamp: expandedDesc ? 'unset' : 3,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-              }}
-            >
-              {richBlurbLong || film.blurb || 'Phim AI chọn lọc chất lượng cao.'}
-            </div>
-
-            {Array.isArray(film.tags) && film.tags.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
-                {film.tags.map((tag) => (
-                  <button
-                    type="button"
-                    key={tag}
-                    className="phimai-tag-pill"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onFilterByPatch({ query: tag });
-                    }}
-                  >
-                    #{tag}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setExpandedDesc((v) => !v);
-              }}
-              style={{
-                marginTop: '10px',
-                background: 'none',
-                border: 'none',
-                padding: 0,
-                color: 'var(--color-accent, #ffd875)',
-                fontWeight: 700,
-                fontSize: '12.5px',
-                cursor: 'pointer',
-              }}
-            >
-              {expandedDesc ? 'Thu gọn mô tả' : 'Xem thêm mô tả...'}
-            </button>
-          </div>
-
-          {/* Timestamped Comments Section */}
-          <div className="comments-section" style={{ marginTop: '24px' }}>
-            <Heading
-              level={2}
-              className="phimai-tabular"
-              weight="bold"
-              style={{
-                fontSize: '17px',
-                fontFamily: 'var(--font-family-body, "Be Vietnam Pro", sans-serif)',
-                marginBottom: '14px',
-              }}
-            >
-              Bình luận ({comments.length})
-            </Heading>
-
-            <form
-              onSubmit={handlePostComment}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-                backgroundColor: 'var(--yt-surface, #161822)',
-                border: '1px solid var(--yt-border)',
-                padding: '14px',
-                borderRadius: '12px',
-                marginBottom: '18px',
-              }}
-            >
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                <TextInput
-                  label="Tên hiển thị"
-                  isLabelHidden
-                  size="md"
-                  placeholder="Tên hiển thị"
-                  value={commentName}
-                  onChange={(val) => setCommentName(val)}
-                  containerStyle={{ flex: '0 1 180px' }}
-                />
-                <TextInput
-                  label="Nội dung bình luận"
-                  isLabelHidden
-                  size="md"
-                  placeholder="Chia sẻ cảm nhận hoặc đánh dấu tình tiết hay..."
-                  value={commentText}
-                  onChange={(val) => setCommentText(val)}
-                  containerStyle={{ flex: '1 1 260px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                <ToggleButton
-                  size="sm"
-                  label={`Gắn mốc giờ (${formatClock(currentTimeSec)})`}
-                  isPressed={attachTimestamp}
-                  onPressedChange={(pressed) => setAttachTimestamp(pressed)}
-                  icon={<Clock size={14} strokeWidth={1.75} />}
-                />
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  label="Gửi bình luận"
-                  isLoading={postingComment}
-                  isDisabled={!commentText.trim()}
-                  icon={<Send size={14} strokeWidth={1.75} />}
-                />
-              </div>
-            </form>
-
-            {comments.length === 0 ? (
-              <div style={{ color: 'var(--yt-text-muted, #989fb8)', fontSize: '13.5px' }}>
-                Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ cảm nhận!
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {comments.map((c) => (
-                  <div
-                    key={c.id}
-                    style={{
-                      display: 'flex',
-                      gap: '12px',
-                      alignItems: 'flex-start',
-                      paddingBottom: '12px',
-                      borderBottom: '1px solid var(--yt-border)',
-                    }}
-                  >
-                    <Avatar size={36} name={c.name || 'Khán giả'} tooltip={false} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                          {c.name}
-                        </span>
-                        {c.s > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => onSeekToSec(c.s)}
-                            className="phimai-tabular"
-                            style={{
-                              fontFamily: 'var(--font-family-code, monospace)',
-                              background: 'rgba(255, 216, 117, 0.14)',
-                              border: '1px solid rgba(255, 216, 117, 0.28)',
-                              color: '#ffd875',
-                              borderRadius: '5px',
-                              padding: '1px 6px',
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {formatClock(c.s)}
-                          </button>
-                        )}
-                        {c.d && (
-                          <span style={{ fontSize: '11.5px', color: 'var(--yt-text-muted, #989fb8)' }}>{c.d}</span>
-                        )}
-                      </div>
-                      <p style={{ margin: '4px 0 0', fontSize: '13.5px', lineHeight: 1.5, color: 'var(--yt-text-secondary)' }}>
-                        {c.text}
-                      </p>
-                    </div>
+                    {discoverMsg && <AppleBadge variant="emerald" label={discoverMsg} />}
                   </div>
-                ))}
+
+                  <AppleButton
+                    variant="secondary"
+                    size="sm"
+                    pill
+                    data-testid="discover-episodes-btn"
+                    isLoading={discoveringEps}
+                    icon={<RefreshCw size={13} strokeWidth={2} />}
+                    label={discoveringEps ? 'Đang tìm tập...' : 'Tìm thêm tập'}
+                    onClick={handleDiscoverMoreEpisodes}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {(seriesEpisodes.length > 0 ? seriesEpisodes : [film]).map((ep, idx) => (
+                    <button
+                      type="button"
+                      key={ep.id}
+                      data-testid={`series-ep-${idx + 1}`}
+                      onClick={() => onSelectFilm(ep)}
+                      className={`phimai-ep-chip${ep.id === film.id ? ' active' : ''}`}
+                    >
+                      <span>Tập {getEpisodeNumber(ep) ?? idx + 1}</span>
+                      {ep.dur && (
+                        <span style={{ opacity: ep.id === film.id ? 0.85 : 0.72, fontSize: '11.5px' }}>
+                          ({ep.dur})
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
+
+            {/* Description Card */}
+            <div
+              className="phimai-surface-card"
+              onClick={() => !expandedDesc && setExpandedDesc(true)}
+              style={{ marginTop: '14px', cursor: expandedDesc ? 'default' : 'pointer' }}
+            >
+              <div className="phimai-tabular" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '13px', fontWeight: 600, color: 'var(--label-primary)' }}>
+                <span>{formatViewsVN(displayViews)}</span>
+                {film.dur && <span>• {film.dur}</span>}
+                <span>• {CAT_LABEL[film.cat] || film.cat}</span>
+                {film.tool && <span style={{ color: 'var(--label-secondary)' }}>• {film.tool}</span>}
+              </div>
+
+              <div
+                style={{
+                  marginTop: '8px',
+                  fontSize: '14px',
+                  lineHeight: 1.55,
+                  maxWidth: '68ch',
+                  color: 'var(--label-secondary)',
+                  display: expandedDesc ? 'block' : '-webkit-box',
+                  WebkitLineClamp: expandedDesc ? 'unset' : 3,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}
+              >
+                {richBlurbLong || film.blurb || 'Phim AI chọn lọc chất lượng cao.'}
+              </div>
+
+              {Array.isArray(film.tags) && film.tags.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                  {film.tags.map((tag) => (
+                    <button
+                      type="button"
+                      key={tag}
+                      className="phimai-tag-pill"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onFilterByPatch({ query: tag });
+                      }}
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpandedDesc((v) => !v);
+                }}
+                style={{
+                  marginTop: '10px',
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: 'var(--accent)',
+                  fontWeight: 700,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}
+              >
+                {expandedDesc ? 'Thu gọn mô tả' : 'Xem thêm mô tả...'}
+              </button>
+            </div>
+
+            {/* Timestamped Comments Section */}
+            <div style={{ marginTop: '20px' }}>
+              <h2 className="phimai-tabular" style={{ fontSize: '17px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '12px' }}>
+                Bình luận ({comments.length})
+              </h2>
+
+              <form
+                onSubmit={handlePostComment}
+                className="phimai-surface-card"
+                style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}
+              >
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <input
+                    type="text"
+                    aria-label="Tên hiển thị"
+                    placeholder="Tên hiển thị"
+                    value={commentName}
+                    onChange={(e) => setCommentName(e.target.value)}
+                    className="apple-input"
+                    style={{ flex: '0 1 180px' }}
+                  />
+                  <input
+                    type="text"
+                    aria-label="Nội dung bình luận"
+                    placeholder="Chia sẻ cảm nhận hoặc đánh dấu tình tiết hay..."
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    className="apple-input"
+                    style={{ flex: '1 1 260px' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <AppleButton
+                    variant={attachTimestamp ? 'primary' : 'secondary'}
+                    size="sm"
+                    pill
+                    label={`Gắn mốc giờ (${formatClock(currentTimeSec)})`}
+                    icon={<Clock size={14} strokeWidth={2} />}
+                    onClick={() => setAttachTimestamp((v) => !v)}
+                  />
+
+                  <AppleButton
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    pill
+                    label="Gửi bình luận"
+                    isLoading={postingComment}
+                    isDisabled={!commentText.trim()}
+                    icon={<Send size={14} strokeWidth={2} />}
+                  />
+                </div>
+              </form>
+
+              {comments.length === 0 ? (
+                <div style={{ color: 'var(--label-tertiary)', fontSize: '13.5px', padding: '4px 2px' }}>
+                  Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ cảm nhận!
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {comments.map((c) => (
+                    <div
+                      key={c.id}
+                      className="phimai-surface-card"
+                      style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', padding: '12px 14px' }}
+                    >
+                      <AppleAvatar size={36} name={c.name || 'Khán giả'} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--label-primary)' }}>
+                            {c.name}
+                          </span>
+                          {c.s > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onSeekToSec(c.s)}
+                              className="apple-badge apple-badge--accent phimai-tabular"
+                              style={{ fontFamily: 'var(--font-mono)', cursor: 'pointer' }}
+                            >
+                              {formatClock(c.s)}
+                            </button>
+                          )}
+                          {c.d && (
+                            <span style={{ fontSize: '11.5px', color: 'var(--label-tertiary)' }}>{c.d}</span>
+                          )}
+                        </div>
+                        <p style={{ marginTop: '4px', fontSize: '13.5px', lineHeight: 1.5, color: 'var(--label-secondary)' }}>
+                          {c.text}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Right Column: Up-Next Related Panel */}
         <aside className="watch-secondary" style={{ minWidth: 0 }}>
-          <Heading
-            level={2}
-            weight="bold"
-            style={{
-              fontSize: '15px',
-              fontFamily: 'var(--font-family-body, "Be Vietnam Pro", sans-serif)',
-              marginBottom: '10px',
-            }}
-          >
+          <h2 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '10px' }}>
             Phim đề xuất tiếp theo
-          </Heading>
+          </h2>
 
-          <div ref={chipBarRef} className="yt-chip-bar" style={{ marginBottom: '12px' }}>
+          <div ref={chipBarRef} className="phimai-chip-rail" style={{ marginBottom: '12px' }}>
             {[
               { id: 'all', label: 'Tất cả' },
               { id: 'cat', label: 'Cùng chuyên mục' },
@@ -915,8 +802,9 @@ export function WatchPage({
               <button
                 type="button"
                 key={chip.id}
-                onClick={() => setSideFilter(chip.id as any)}
-                className={`yt-filter-chip ${sideFilter === chip.id ? 'active' : ''}`}
+                onClick={() => setSideFilter(chip.id as 'all' | 'cat' | 'channel' | 'full')}
+                className={`phimai-filter-chip${sideFilter === chip.id ? ' is-active' : ''}`}
+                style={{ height: '30px', fontSize: '12.5px', padding: '0 12px' }}
               >
                 {chip.label}
               </button>

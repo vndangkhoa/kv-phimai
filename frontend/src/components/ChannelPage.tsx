@@ -1,13 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Avatar } from '@astryxdesign/core/Avatar';
-import { Badge } from '@astryxdesign/core/Badge';
-import { Button } from '@astryxdesign/core/Button';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Heading } from '@astryxdesign/core/Heading';
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { Skeleton } from '@astryxdesign/core/Skeleton';
-import { TabList, Tab } from '@astryxdesign/core/TabList';
-import { TextInput } from '@astryxdesign/core/TextInput';
 import {
   Film as FilmIcon,
   CheckCircle2,
@@ -19,6 +10,8 @@ import {
   Share2,
   ArrowLeft,
   Play,
+  Search,
+  X,
 } from 'lucide-react';
 import type { ChannelDetailResponse, Film } from '../types/phimai';
 import {
@@ -29,6 +22,14 @@ import {
 } from '../services/streamService';
 import { VideoCard } from './VideoCard';
 import { CAT_LABEL, formatViewsVN, getThumbUrl } from '../utils/phimaiUtils';
+import {
+  AppleAvatar,
+  AppleBadge,
+  AppleButton,
+  AppleEmptyState,
+  AppleSegmentedControl,
+  AppleSkeleton,
+} from './AppleUI';
 
 type ChannelTab = 'videos' | 'full' | 'playlists' | 'about' | 'search';
 type ChannelSort = 'newest' | 'popular' | 'oldest';
@@ -54,18 +55,18 @@ function formatSubscribers(count?: number): string {
 function formatTotalViewsCount(n?: number): string {
   if (!n || n <= 0) return '0 lượt xem';
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)} Tr lượt xem`;
-  if (n >= 1_000) return `${Math.round(n / 1_000).toLocaleString()} N lượt xem`;
-  return `${n.toLocaleString()} lượt xem`;
+  if (n >= 1_000) return `${Math.round(n / 1_000).toLocaleString('vi-VN')} N lượt xem`;
+  return `${n.toLocaleString('vi-VN')} lượt xem`;
 }
 
 function hashChannelColor(name: string): string {
   const palette = [
-    'linear-gradient(135deg, #9e0610, #161822)',
-    'linear-gradient(135deg, #243b6b, #0d0e14)',
-    'linear-gradient(135deg, #43286b, #161822)',
-    'linear-gradient(135deg, #0d5c46, #0d0e14)',
-    'linear-gradient(135deg, #6b4c14, #161822)',
-    'linear-gradient(135deg, #164863, #0d0e14)',
+    'linear-gradient(135deg, #9e0610, #1c1c1e)',
+    'linear-gradient(135deg, #243b6b, #121216)',
+    'linear-gradient(135deg, #43286b, #1c1c1e)',
+    'linear-gradient(135deg, #0d5c46, #121216)',
+    'linear-gradient(135deg, #6b4c14, #1c1c1e)',
+    'linear-gradient(135deg, #164863, #121216)',
   ];
   let sum = 0;
   for (let i = 0; i < name.length; i++) sum += name.charCodeAt(i);
@@ -99,16 +100,16 @@ export function ChannelPage({
   const [subscribed, setSubscribed] = useState(false);
   const [copiedToast, setCopiedToast] = useState(false);
   const [expandedPlaylistId, setExpandedPlaylistId] = useState<string | null>(null);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 680 : false
+  );
 
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= 768);
-    check();
+    const check = () => setIsMobile(window.innerWidth <= 680);
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  // Reset state when switching channels
   useEffect(() => {
     setActiveTab('videos');
     setSortBy('newest');
@@ -159,7 +160,10 @@ export function ChannelPage({
 
   const displayName = channel?.name || fallbackFilms[0]?.channel || decodedId;
   const displayFilms = channel?.films || fallbackFilms;
-  const bannerImage = channel?.bannerUrl || channel?.banner || (displayFilms[0] ? getThumbUrl(displayFilms[0].id) : '');
+  const bannerImage =
+    channel?.bannerUrl ||
+    channel?.banner ||
+    (displayFilms[0] ? getThumbUrl(displayFilms[0].id) : '');
   const avatarImage = channel?.avatarUrl || '';
   const playlists = channel?.playlists || [];
 
@@ -197,20 +201,18 @@ export function ChannelPage({
 
   if (loading && !channel && fallbackFilms.length === 0) {
     return (
-      <div style={{ maxWidth: '1750px', margin: '0 auto', padding: '24px' }}>
-        <Skeleton width="100%" height={180} radius={3} />
+      <div className="apple-page-container">
+        <AppleSkeleton width="100%" height={180} radius={20} />
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', margin: '20px 0 24px' }}>
-          <Skeleton width={72} height={72} radius="rounded" />
+          <AppleSkeleton width={72} height={72} radius="50%" />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <Skeleton width={240} height={24} radius={1} />
-            <Skeleton width={180} height={14} radius={1} />
+            <AppleSkeleton width={240} height={24} radius={8} />
+            <AppleSkeleton width={180} height={14} radius={8} />
           </div>
         </div>
-        <div className="yt-home-video-grid">
+        <div className="phimai-video-grid">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="yt-video-card-container">
-              <Skeleton width="100%" height={176} radius={2} index={i} />
-            </div>
+            <AppleSkeleton key={i} width="100%" height={200} radius={16} />
           ))}
         </div>
       </div>
@@ -219,15 +221,15 @@ export function ChannelPage({
 
   if (!loading && !channel && fallbackFilms.length === 0) {
     return (
-      <div style={{ padding: '72px 24px' }}>
-        <EmptyState
-          icon={<FilmIcon size={40} strokeWidth={1.75} />}
+      <div className="apple-page-container" style={{ paddingTop: '48px' }}>
+        <AppleEmptyState
+          icon={<FilmIcon size={32} strokeWidth={1.8} />}
           title={`Không tìm thấy kênh "${decodedId}"`}
           description="Kênh này chưa có trong kho PhimAI hoặc đã thay đổi tên."
           actions={
             <>
-              <Button variant="primary" label="Khám phá tất cả kênh" onClick={onOpenDirectory} />
-              <Button variant="secondary" label="Về trang chủ" onClick={onBackHome} />
+              <AppleButton variant="primary" pill label="Khám phá tất cả kênh" onClick={onOpenDirectory} />
+              <AppleButton variant="secondary" pill label="Về trang chủ" onClick={onBackHome} />
             </>
           }
         />
@@ -235,296 +237,294 @@ export function ChannelPage({
     );
   }
 
+  const tabs: Array<{ id: ChannelTab; label: string; icon: React.ReactNode; count?: number }> = [
+    { id: 'videos', label: 'Phim đã đăng', icon: <FilmIcon size={15} strokeWidth={1.9} />, count: channel?.count },
+    { id: 'full', label: 'Trọn bộ FULL', icon: <CheckCircle2 size={15} strokeWidth={1.9} />, count: channel?.fullCount },
+    { id: 'playlists', label: 'Bộ sưu tập', icon: <ListVideo size={15} strokeWidth={1.9} />, count: playlists.length || undefined },
+    { id: 'about', label: 'Giới thiệu', icon: <Info size={15} strokeWidth={1.9} /> },
+  ];
+
   return (
-    <div style={{ maxWidth: '1750px', margin: '0 auto', paddingBottom: '72px' }}>
+    <div className="apple-page-container">
       {/* Breadcrumb Strip */}
-      <div
-        style={{
-          padding: isMobile ? '10px 14px 4px' : '14px 24px 8px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <Button
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        <AppleButton
           variant="ghost"
           size="sm"
-          label="Trang chủ"
-          icon={<ArrowLeft size={14} strokeWidth={1.75} />}
+          label="Khám phá"
+          icon={<ArrowLeft size={14} strokeWidth={2} />}
           onClick={onBackHome}
         />
-        <Button
+        <AppleButton
           variant="secondary"
           size="sm"
+          pill
           label="Tất cả kênh Phim AI"
           onClick={onOpenDirectory}
         />
       </div>
 
-      {/* Channel Hero Banner */}
-      <div style={{ padding: isMobile ? '6px 14px 0' : '8px 24px 0' }}>
+      {/* Cinematic Channel Hero Banner */}
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: isMobile ? '138px' : 'clamp(160px, 18vw, 220px)',
+          borderRadius: isMobile ? '16px' : '22px',
+          overflow: 'hidden',
+          background: hashChannelColor(displayName),
+          border: '1px solid var(--separator)',
+          boxShadow: 'var(--card-shadow)',
+        }}
+      >
+        {bannerImage && (
+          <img
+            src={bannerImage}
+            alt={displayName}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              filter: 'brightness(0.74)',
+              display: 'block',
+            }}
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = 'none';
+            }}
+          />
+        )}
         <div
+          aria-hidden="true"
           style={{
-            position: 'relative',
-            width: '100%',
-            height: isMobile ? '128px' : 'clamp(146px, 16vw, 210px)',
-            borderRadius: '14px',
-            overflow: 'hidden',
-            backgroundColor: 'var(--yt-surface, #161822)',
-            background: hashChannelColor(displayName),
-            border: '1px solid var(--yt-border)',
+            position: 'absolute',
+            inset: 0,
+            background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.84) 100%)',
           }}
-        >
-          {bannerImage && (
-            <img
-              src={bannerImage}
-              alt={displayName}
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                filter: 'brightness(0.72)',
-                display: 'block',
-              }}
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
-          )}
+        />
+        {channel?.categories && channel.categories.length > 0 && (
           <div
             style={{
               position: 'absolute',
-              inset: 0,
-              background: 'linear-gradient(180deg, rgba(13, 14, 20, 0.1) 0%, rgba(13, 14, 20, 0.86) 100%)',
+              right: '14px',
+              bottom: '12px',
+              display: 'flex',
+              gap: '6px',
+              flexWrap: 'wrap',
             }}
-          />
-          {channel?.categories && channel.categories.length > 0 && (
-            <div
-              style={{
-                position: 'absolute',
-                right: '14px',
-                bottom: '12px',
-                display: 'flex',
-                gap: '6px',
-                flexWrap: 'wrap',
-              }}
-            >
-              {channel.categories.map((cat) => (
-                <Badge key={cat} variant="neutral" label={CAT_LABEL[cat] || cat} />
-              ))}
-            </div>
-          )}
-        </div>
+          >
+            {channel.categories.map((cat) => (
+              <span
+                key={cat}
+                className="apple-glass-clear"
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: '999px',
+                  fontSize: '11.5px',
+                  fontWeight: 600,
+                }}
+              >
+                {CAT_LABEL[cat] || cat}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Channel Header Info */}
-      <div style={{ padding: isMobile ? '16px 14px 14px' : '22px 24px 16px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: isMobile ? 'flex-start' : 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '16px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '14px' : '20px', minWidth: 0 }}>
-            <Avatar
-              size={isMobile ? 64 : 72}
-              src={avatarImage || undefined}
-              name={displayName}
-              alt={displayName}
-              tooltip={false}
-            />
+      <div
+        style={{
+          display: 'flex',
+          alignItems: isMobile ? 'flex-start' : 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '16px',
+          padding: '18px 0 16px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '14px' : '18px', minWidth: 0 }}>
+          <AppleAvatar
+            size={isMobile ? 60 : 72}
+            src={avatarImage || undefined}
+            name={displayName}
+            alt={displayName}
+          />
 
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <Heading
-                  level={1}
-                  className="phimai-display-heading"
-                  weight="bold"
-                  style={{
-                    fontSize: isMobile ? '24px' : '32px',
-                    lineHeight: 1.08,
-                    margin: 0,
-                    wordBreak: 'break-word',
-                  }}
-                >
-                  {displayName}
-                </Heading>
-                <BadgeCheck size={19} strokeWidth={1.75} style={{ color: 'var(--color-accent, #ffd875)' }} />
-              </div>
-
-              <div
-                className="phimai-tabular"
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h1
                 style={{
-                  fontSize: '13px',
-                  color: 'var(--yt-text-secondary)',
-                  display: 'flex',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                  marginTop: '6px',
+                  fontSize: isMobile ? '22px' : '28px',
+                  fontWeight: 800,
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.12,
+                  color: 'var(--label-primary)',
+                  wordBreak: 'break-word',
                 }}
               >
-                {channel?.subCount ? <span>{formatSubscribers(channel.subCount)} •</span> : null}
-                <span>
-                  <strong style={{ color: 'var(--color-text-primary)' }}>{channel?.count || displayFilms.length}</strong> bộ phim
-                </span>
-                <span>•</span>
-                <span>{formatTotalViewsCount(channel?.totalViews)}</span>
-                {channel?.fullCount ? (
-                  <>
-                    <span>•</span>
-                    <span>{channel.fullCount} phim FULL</span>
-                  </>
-                ) : null}
-              </div>
-
-              {channel?.description && (
-                <p
-                  style={{
-                    fontSize: '13px',
-                    color: 'var(--yt-text-muted, #989fb8)',
-                    marginTop: '6px',
-                    maxWidth: '68ch',
-                    marginBottom: 0,
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                  }}
-                >
-                  {channel.description}
-                </p>
-              )}
+                {displayName}
+              </h1>
+              <BadgeCheck size={19} strokeWidth={2} style={{ color: 'var(--accent)', flexShrink: 0 }} />
             </div>
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <Button
-              variant={subscribed ? 'secondary' : 'primary'}
-              size="md"
-              label={subscribed ? 'Đã đăng ký' : 'Đăng ký kênh'}
-              icon={subscribed ? <Check size={16} strokeWidth={1.75} /> : <UserPlus size={15} strokeWidth={1.75} />}
-              onClick={handleToggleSub}
-            />
+            <div
+              className="phimai-tabular"
+              style={{
+                fontSize: '13px',
+                color: 'var(--label-secondary)',
+                display: 'flex',
+                gap: '8px',
+                flexWrap: 'wrap',
+                marginTop: '5px',
+              }}
+            >
+              {channel?.subCount ? <span>{formatSubscribers(channel.subCount)} •</span> : null}
+              <span>
+                <strong style={{ color: 'var(--label-primary)' }}>{channel?.count || displayFilms.length}</strong> bộ phim
+              </span>
+              <span>•</span>
+              <span>{formatTotalViewsCount(channel?.totalViews)}</span>
+              {channel?.fullCount ? (
+                <>
+                  <span>•</span>
+                  <span>{channel.fullCount} phim FULL</span>
+                </>
+              ) : null}
+            </div>
 
-            <Button
-              variant="secondary"
-              size="md"
-              label={copiedToast ? 'Đã chép link!' : 'Chia sẻ'}
-              icon={<Share2 size={15} strokeWidth={1.75} />}
-              onClick={handleShare}
-            />
+            {channel?.description && (
+              <p
+                style={{
+                  fontSize: '13px',
+                  color: 'var(--label-tertiary)',
+                  marginTop: '6px',
+                  maxWidth: '66ch',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}
+              >
+                {channel.description}
+              </p>
+            )}
           </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <AppleButton
+            variant={subscribed ? 'secondary' : 'primary'}
+            size="md"
+            pill
+            label={subscribed ? 'Đã đăng ký' : 'Đăng ký kênh'}
+            icon={subscribed ? <Check size={15} strokeWidth={2} /> : <UserPlus size={15} strokeWidth={2} />}
+            onClick={handleToggleSub}
+          />
+          <AppleButton
+            variant="secondary"
+            size="md"
+            pill
+            label={copiedToast ? 'Đã chép link!' : 'Chia sẻ'}
+            icon={<Share2 size={15} strokeWidth={2} />}
+            onClick={handleShare}
+          />
         </div>
       </div>
 
-      {/* Tabs Navigation Rail (Astryx TabList + Channel Search) */}
-      <div
-        style={{
-          padding: isMobile ? '0 14px' : '0 24px',
-          display: 'flex',
-          gap: '12px',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: isMobile ? 'wrap' : 'nowrap',
-          borderBottom: '1px solid var(--yt-border)',
-        }}
-      >
-        <TabList
-          value={activeTab === 'search' ? 'videos' : activeTab}
-          onChange={(nextTab) => {
-            setExpandedPlaylistId(null);
-            setActiveTab(nextTab as ChannelTab);
-          }}
-          size="md"
-          overflow="scroll"
-        >
-          <Tab
-            value="videos"
-            label="Phim đã đăng"
-            icon={<FilmIcon size={16} strokeWidth={1.75} />}
-            endContent={channel?.count ? <Badge variant="neutral" label={channel.count} /> : undefined}
-          />
-          <Tab
-            value="full"
-            label="Trọn bộ FULL"
-            icon={<CheckCircle2 size={16} strokeWidth={1.75} />}
-            endContent={channel?.fullCount ? <Badge variant="neutral" label={channel.fullCount} /> : undefined}
-          />
-          <Tab
-            value="playlists"
-            label="Bộ sưu tập"
-            icon={<ListVideo size={16} strokeWidth={1.75} />}
-            endContent={playlists.length > 0 ? <Badge variant="neutral" label={playlists.length} /> : undefined}
-          />
-          <Tab
-            value="about"
-            label="Giới thiệu"
-            icon={<Info size={16} strokeWidth={1.75} />}
-          />
-        </TabList>
+      {/* Tabs Rail & Inline Channel Search */}
+      <div className="phimai-channel-tabs-bar">
+        <div className="phimai-tab-rail" role="tablist" aria-label="Mục trong kênh">
+          {tabs.map((tab) => {
+            const isActive = (activeTab === 'search' ? 'videos' : activeTab) === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`phimai-tab-pill${isActive ? ' is-active' : ''}`}
+                onClick={() => {
+                  setExpandedPlaylistId(null);
+                  setActiveTab(tab.id);
+                }}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+                {tab.count ? <AppleBadge variant="neutral" label={tab.count} /> : null}
+              </button>
+            );
+          })}
+        </div>
 
-        {/* Inline Search in Channel */}
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', alignItems: 'center', paddingBottom: isMobile ? '10px' : '6px' }}>
-          <TextInput
-            type="search"
-            enterKeyHint="search"
-            size="md"
-            label="Tìm trong kênh"
-            isLabelHidden
-            startIcon="search"
-            hasClear
-            width={isMobile ? '220px' : '240px'}
-            placeholder="Tìm trong kênh..."
-            value={searchInput}
-            onChange={(val) => {
-              setSearchInput(val);
-              if (!val && activeTab === 'search') {
-                setSubmittedSearch('');
-                setActiveTab('videos');
-              }
-            }}
-            onEnter={() => handleSearchSubmit()}
-          />
+        <form onSubmit={handleSearchSubmit} style={{ width: isMobile ? '100%' : '250px' }}>
+          <div className="apple-search-field">
+            <Search size={14} strokeWidth={2} style={{ color: 'var(--label-tertiary)', flexShrink: 0 }} />
+            <input
+              type="search"
+              enterKeyHint="search"
+              aria-label="Tìm trong kênh"
+              placeholder="Tìm trong kênh..."
+              value={searchInput}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchInput(val);
+                if (!val && activeTab === 'search') {
+                  setSubmittedSearch('');
+                  setActiveTab('videos');
+                }
+              }}
+            />
+            {searchInput && (
+              <button
+                type="button"
+                className="apple-search-clear"
+                aria-label="Xóa tìm kiếm trong kênh"
+                onClick={() => {
+                  setSearchInput('');
+                  setSubmittedSearch('');
+                  if (activeTab === 'search') setActiveTab('videos');
+                }}
+              >
+                <X size={13} strokeWidth={2} />
+              </button>
+            )}
+          </div>
         </form>
       </div>
 
       {/* Tab Content Area */}
-      <div style={{ padding: isMobile ? '14px' : '20px 24px' }}>
+      <div style={{ paddingTop: '18px' }}>
         {(activeTab === 'videos' || activeTab === 'full' || activeTab === 'search') && (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '18px' }}>
-              <SegmentedControl
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+              <AppleSegmentedControl
                 size="sm"
                 label="Sắp xếp phim trong kênh"
                 value={sortBy}
-                onChange={(val) => setSortBy(val as ChannelSort)}
-              >
-                <SegmentedControlItem value="newest" label="Mới nhất" />
-                <SegmentedControlItem value="popular" label="Phổ biến nhất" />
-                <SegmentedControlItem value="oldest" label="Cũ nhất" />
-              </SegmentedControl>
+                onChange={(val) => setSortBy(val)}
+                options={[
+                  { value: 'newest', label: 'Mới nhất' },
+                  { value: 'popular', label: 'Phổ biến nhất' },
+                  { value: 'oldest', label: 'Cũ nhất' },
+                ]}
+              />
 
               {activeTab === 'search' && submittedSearch && (
-                <div className="phimai-tabular" style={{ fontSize: '13px', color: 'var(--yt-text-secondary)' }}>
-                  Kết quả cho &ldquo;<strong style={{ color: 'var(--color-text-primary)' }}>{submittedSearch}</strong>&rdquo;: {displayFilms.length} phim
+                <div className="phimai-tabular" style={{ fontSize: '13px', color: 'var(--label-secondary)' }}>
+                  Kết quả cho &ldquo;<strong style={{ color: 'var(--label-primary)' }}>{submittedSearch}</strong>&rdquo;: {displayFilms.length} phim
                 </div>
               )}
             </div>
 
             {displayFilms.length === 0 ? (
-              <div style={{ padding: '48px 16px' }}>
-                <EmptyState
-                  icon={<FilmIcon size={32} strokeWidth={1.75} />}
+              <div style={{ padding: '36px 8px' }}>
+                <AppleEmptyState
+                  icon={<FilmIcon size={28} strokeWidth={1.8} />}
                   title="Không có phim khớp bộ lọc"
                   description="Thử xóa từ khóa hoặc chuyển sang tab khác trong kênh."
                 />
               </div>
             ) : (
-              <div className="yt-home-video-grid">
+              <div className="phimai-video-grid">
                 {displayFilms.map((film) => (
                   <VideoCard
                     key={film.id}
@@ -543,35 +543,29 @@ export function ChannelPage({
         {activeTab === 'playlists' && (
           <>
             {playlists.length === 0 ? (
-              <div style={{ padding: '48px 16px' }}>
-                <EmptyState
-                  icon={<ListVideo size={32} strokeWidth={1.75} />}
+              <div style={{ padding: '36px 8px' }}>
+                <AppleEmptyState
+                  icon={<ListVideo size={28} strokeWidth={1.8} />}
                   title="Chưa có bộ sưu tập"
                   description="Kênh này hiện chưa có bộ sưu tập nhiều tập."
                 />
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-                    gap: '16px',
-                  }}
-                >
+                <div className="phimai-channel-grid">
                   {playlists.map((pl) => {
                     const isExpanded = expandedPlaylistId === pl.id;
                     return (
                       <div
                         key={pl.id}
                         onClick={() => setExpandedPlaylistId(isExpanded ? null : pl.id)}
-                        className={`phimai-playlist-card ${isExpanded ? 'active' : ''}`}
+                        className={`phimai-playlist-card${isExpanded ? ' is-active' : ''}`}
                       >
                         <div style={{ position: 'relative', aspectRatio: '16/9', backgroundColor: '#08090d' }}>
                           <img
                             src={pl.thumbnail}
                             alt={pl.title}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                           />
                           <div
                             className="phimai-tabular"
@@ -580,10 +574,9 @@ export function ChannelPage({
                               right: 0,
                               top: 0,
                               bottom: 0,
-                              width: '38%',
-                              backgroundColor: 'rgba(13, 14, 20, 0.84)',
-                              backdropFilter: 'blur(6px)',
-                              borderLeft: '1px solid var(--yt-border)',
+                              width: '36%',
+                              backgroundColor: 'rgba(10, 10, 14, 0.86)',
+                              borderLeft: '1px solid rgba(255, 255, 255, 0.16)',
                               display: 'flex',
                               flexDirection: 'column',
                               alignItems: 'center',
@@ -592,27 +585,29 @@ export function ChannelPage({
                               color: '#ffd875',
                             }}
                           >
-                            <span style={{ fontSize: '20px', fontWeight: 800, fontFamily: 'var(--font-family-code, monospace)' }}>
+                            <span style={{ fontSize: '20px', fontWeight: 800, fontFamily: 'var(--font-mono)' }}>
                               {pl.count}
                             </span>
-                            <span style={{ fontSize: '11px', color: 'var(--yt-text-secondary)' }}>tập phim</span>
-                            <ListVideo size={17} strokeWidth={1.75} />
+                            <span style={{ fontSize: '11.5px', color: 'rgba(245, 245, 247, 0.8)' }}>tập phim</span>
+                            <ListVideo size={17} strokeWidth={1.85} />
                           </div>
                         </div>
+
                         <div style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--color-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--label-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {pl.title}
                             </div>
-                            <div className="phimai-tabular" style={{ fontSize: '12px', color: 'var(--yt-text-muted)', marginTop: '3px' }}>
-                              Nhấn để xem danh sách ({pl.count} tập)
+                            <div className="phimai-tabular" style={{ fontSize: '12px', color: 'var(--label-tertiary)', marginTop: '3px' }}>
+                              Nhấn để xem ({pl.count} tập)
                             </div>
                           </div>
-                          <Button
+                          <AppleButton
                             variant="primary"
                             size="sm"
+                            pill
                             label="Phát"
-                            icon={<Play size={13} strokeWidth={1.75} />}
+                            icon={<Play size={13} fill="currentColor" strokeWidth={1.8} />}
                             onClick={(e) => {
                               e.stopPropagation();
                               if (pl.films[0]) onOpenFilm(pl.films[0]);
@@ -628,19 +623,11 @@ export function ChannelPage({
                   const chosen = playlists.find((p) => p.id === expandedPlaylistId);
                   if (!chosen) return null;
                   return (
-                    <div style={{ borderTop: '1px solid var(--yt-border)', paddingTop: '18px' }}>
-                      <Heading
-                        level={3}
-                        weight="bold"
-                        style={{
-                          margin: '0 0 14px',
-                          fontSize: '16px',
-                          fontFamily: 'var(--font-family-body, "Be Vietnam Pro", sans-serif)',
-                        }}
-                      >
+                    <div style={{ borderTop: '1px solid var(--separator)', paddingTop: '18px' }}>
+                      <h2 style={{ margin: '0 0 14px', fontSize: '17px', fontWeight: 700, color: 'var(--label-primary)' }}>
                         Danh sách tập: {chosen.title}
-                      </Heading>
-                      <div className="yt-home-video-grid">
+                      </h2>
+                      <div className="phimai-video-grid">
                         {chosen.films.map((film) => (
                           <VideoCard
                             key={film.id}
@@ -661,64 +648,45 @@ export function ChannelPage({
         )}
 
         {activeTab === 'about' && (
-          <div
-            style={{
-              maxWidth: '820px',
-              backgroundColor: 'var(--yt-surface, #161822)',
-              border: '1px solid var(--yt-border)',
-              borderRadius: '12px',
-              padding: '20px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-            }}
-          >
-            <Heading
-              level={3}
-              weight="bold"
-              style={{
-                margin: 0,
-                fontSize: '17px',
-                fontFamily: 'var(--font-family-body, "Be Vietnam Pro", sans-serif)',
-              }}
-            >
+          <div className="phimai-surface-card" style={{ maxWidth: '820px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--label-primary)' }}>
               Thông tin kênh {displayName}
-            </Heading>
-            <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.6, color: 'var(--yt-text-secondary)', whiteSpace: 'pre-line', maxWidth: '68ch' }}>
+            </h2>
+            <p style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--label-secondary)', whiteSpace: 'pre-line', maxWidth: '68ch' }}>
               {channel?.description ||
                 `Kênh sáng tạo Phim AI "${displayName}" trên hệ thống PhimAI với ${channel?.count || displayFilms.length} tác phẩm chọn lọc (${formatTotalViewsCount(channel?.totalViews)}).`}
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginTop: '6px' }}>
-              <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--yt-hover, #1e2130)', border: '1px solid var(--yt-border)' }}>
-                <div style={{ fontSize: '11.5px', color: 'var(--yt-text-muted)' }}>Tổng số phim</div>
-                <div className="phimai-tabular" style={{ fontSize: '18px', fontWeight: 800, marginTop: '2px', color: '#ffd875' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
+              <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: 'var(--bg-surface-elevated)', border: '1px solid var(--separator)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>Tổng số phim</div>
+                <div className="phimai-tabular" style={{ fontSize: '20px', fontWeight: 800, marginTop: '2px', color: 'var(--accent)' }}>
                   {channel?.count || displayFilms.length}
                 </div>
               </div>
-              <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--yt-hover, #1e2130)', border: '1px solid var(--yt-border)' }}>
-                <div style={{ fontSize: '11.5px', color: 'var(--yt-text-muted)' }}>Tổng lượt xem</div>
-                <div className="phimai-tabular" style={{ fontSize: '18px', fontWeight: 800, marginTop: '2px' }}>
+              <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: 'var(--bg-surface-elevated)', border: '1px solid var(--separator)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>Tổng lượt xem</div>
+                <div className="phimai-tabular" style={{ fontSize: '18px', fontWeight: 800, marginTop: '2px', color: 'var(--label-primary)' }}>
                   {formatTotalViewsCount(channel?.totalViews)}
                 </div>
               </div>
-              <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--yt-hover, #1e2130)', border: '1px solid var(--yt-border)' }}>
-                <div style={{ fontSize: '11.5px', color: 'var(--yt-text-muted)' }}>Phim trọn bộ FULL</div>
-                <div className="phimai-tabular" style={{ fontSize: '18px', fontWeight: 800, marginTop: '2px' }}>
+              <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: 'var(--bg-surface-elevated)', border: '1px solid var(--separator)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>Phim trọn bộ FULL</div>
+                <div className="phimai-tabular" style={{ fontSize: '20px', fontWeight: 800, marginTop: '2px', color: 'var(--label-primary)' }}>
                   {channel?.fullCount || 0}
                 </div>
               </div>
               {channel?.authorId && (
-                <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--yt-hover, #1e2130)', border: '1px solid var(--yt-border)' }}>
-                  <div style={{ fontSize: '11.5px', color: 'var(--yt-text-muted)' }}>Mã kênh gốc</div>
-                  <div style={{ fontSize: '12px', fontWeight: 600, marginTop: '4px', wordBreak: 'break-all', fontFamily: 'var(--font-family-code, monospace)' }}>
+                <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: 'var(--bg-surface-elevated)', border: '1px solid var(--separator)' }}>
+                  <div style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>Mã kênh gốc</div>
+                  <div style={{ fontSize: '12px', fontWeight: 600, marginTop: '4px', wordBreak: 'break-all', fontFamily: 'var(--font-mono)', color: 'var(--label-secondary)' }}>
                     {channel.authorId}
                   </div>
                 </div>
               )}
             </div>
             {displayFilms[0] && (
-              <div style={{ fontSize: '12.5px', color: 'var(--yt-text-secondary)' }}>
-                Phim nổi bật nhất: <strong style={{ color: 'var(--color-text-primary)' }}>{displayFilms[0].title}</strong> ({formatViewsVN(displayFilms[0].views)})
+              <div style={{ fontSize: '13px', color: 'var(--label-secondary)' }}>
+                Phim nổi bật nhất: <strong style={{ color: 'var(--label-primary)' }}>{displayFilms[0].title}</strong> ({formatViewsVN(displayFilms[0].views)})
               </div>
             )}
           </div>

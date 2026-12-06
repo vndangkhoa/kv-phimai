@@ -1,0 +1,225 @@
+/* ==========================================================================
+   PhimAI Apple HIG + Liquid Glass Semantic Design Tokens
+   Dual-mode Dark (OLED Black + Tungsten Gold) & Light (Studio White + Amber)
+   ========================================================================== */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Content Layer Surfaces (Opaque — never Liquid Glass) */
+  --bg-canvas: #000000;
+  --bg-grouped: #0a0a0c;
+  --bg-surface: #1c1c1e;
+  --bg-surface-elevated: #2c2c2e;
+  --bg-fill-tertiary: #3a3a3c;
+
+  /* Labels & Hierarchy */
+  --label-primary: #f5f5f7;
+  --label-secondary: #aeaeb2;
+  --label-tertiary: #8e8e93;
+
+  /* Brand & Semantic Accents */
+  --accent: #ffd875;
+  --on-accent: #000000;
+  --accent-muted: rgba(255, 216, 117, 0.16);
+  --accent-border: rgba(255, 216, 117, 0.36);
+
+  --signal-crimson: #ff453a;
+  --signal-crimson-muted: rgba(255, 69, 58, 0.18);
+  --signal-emerald: #30d158;
+  --signal-emerald-muted: rgba(48, 209, 88, 0.18);
+  --signal-blue: #0a84ff;
+
+  /* Separators & Hover */
+  --separator: rgba(255, 255, 255, 0.14);
+  --separator-strong: rgba(255, 255, 255, 0.28);
+  --hover-overlay: rgba(255, 255, 255, 0.08);
+  --active-overlay: rgba(255, 255, 255, 0.14);
+
+  /* Segmented Control */
+  --segmented-track: #1c1c1e;
+  --segmented-thumb: #3a3a3c;
+
+  /* Functional Layer: Liquid Glass (Regular & Clear) */
+  --glass-regular-bg: rgba(28, 28, 32, 0.74);
+  --glass-regular-sheen: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.02) 42%,
+    transparent 100%
+  );
+  --glass-border-top: rgba(255, 255, 255, 0.25);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-clear-bg: rgba(18, 18, 22, 0.44);
+  --glass-clear-border: rgba(255, 255, 255, 0.26);
+  --glass-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.74), 0 2px 8px rgba(0, 0, 0, 0.36);
+  --backdrop-scrim: rgba(0, 0, 0, 0.56);
+
+  /* Card & Surface Shadows */
+  --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --card-shadow-hover: 0 18px 40px -12px rgba(0, 0, 0, 0.82);
+
+  /* Scroll Edge Dissolve */
+  --scroll-edge-fade: rgba(0, 0, 0, 0.92);
+
+  /* Typography & Radii */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
+    'Be Vietnam Pro', system-ui, sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-inner: 10px;
+  --radius-element: 12px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --radius-hero: 22px;
+  --radius-pill: 999px;
+
+  /* Compatibility mappings for MaterialiousPlayer */
+  --yt-background: var(--bg-canvas);
+  --yt-surface: var(--bg-surface);
+  --yt-hover: var(--bg-surface-elevated);
+  --yt-active: var(--bg-fill-tertiary);
+  --yt-border: var(--separator);
+  --yt-border-strong: var(--separator-strong);
+  --yt-text-primary: var(--label-primary);
+  --yt-text-secondary: var(--label-secondary);
+  --yt-text-muted: var(--label-tertiary);
+  --yt-gold: var(--accent);
+  --yt-brand-red: var(--signal-crimson);
+  --color-background-body: var(--bg-canvas);
+  --color-background-surface: var(--bg-surface);
+  --color-text-primary: var(--label-primary);
+  --color-text-secondary: var(--label-secondary);
+  --color-accent: var(--accent);
+  --color-border-emphasized: var(--separator-strong);
+  --shadow-high: var(--glass-shadow);
+  --font-family-body: var(--font-sans);
+  --font-family-code: var(--font-mono);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-canvas: #f2f2f7;
+  --bg-grouped: #e5e5ea;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f2f2f7;
+  --bg-fill-tertiary: #e5e5ea;
+
+  --label-primary: #1c1c1e;
+  --label-secondary: #48484a;
+  --label-tertiary: #636366;
+
+  --accent: #b45309;
+  --on-accent: #ffffff;
+  --accent-muted: rgba(180, 83, 9, 0.12);
+  --accent-border: rgba(180, 83, 9, 0.34);
+
+  --signal-crimson: #d70015;
+  --signal-crimson-muted: rgba(215, 0, 21, 0.12);
+  --signal-emerald: #248a3d;
+  --signal-emerald-muted: rgba(36, 138, 61, 0.14);
+  --signal-blue: #007aff;
+
+  --separator: rgba(0, 0, 0, 0.10);
+  --separator-strong: rgba(0, 0, 0, 0.22);
+  --hover-overlay: rgba(0, 0, 0, 0.05);
+  --active-overlay: rgba(0, 0, 0, 0.10);
+
+  --segmented-track: #e5e5ea;
+  --segmented-thumb: #ffffff;
+
+  --glass-regular-bg: rgba(250, 250, 252, 0.78);
+  --glass-regular-sheen: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.18) 45%,
+    transparent 100%
+  );
+  --glass-border-top: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(0, 0, 0, 0.10);
+  --glass-clear-bg: rgba(20, 20, 24, 0.52);
+  --glass-clear-border: rgba(255, 255, 255, 0.34);
+  --glass-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+  --backdrop-scrim: rgba(0, 0, 0, 0.36);
+
+  --card-shadow: 0 1px 4px rgba(0, 0, 0, 0.06), 0 4px 14px rgba(0, 0, 0, 0.05);
+  --card-shadow-hover: 0 14px 32px -10px rgba(0, 0, 0, 0.16);
+
+  --scroll-edge-fade: rgba(242, 242, 247, 0.94);
+
+  --yt-background: var(--bg-canvas);
+  --yt-surface: var(--bg-surface);
+  --yt-hover: var(--bg-surface-elevated);
+  --yt-active: var(--bg-fill-tertiary);
+  --yt-border: var(--separator);
+  --yt-border-strong: var(--separator-strong);
+  --yt-text-primary: var(--label-primary);
+  --yt-text-secondary: var(--label-secondary);
+  --yt-text-muted: var(--label-tertiary);
+  --yt-gold: var(--accent);
+  --yt-brand-red: var(--signal-crimson);
+  --color-background-body: var(--bg-canvas);
+  --color-background-surface: var(--bg-surface);
+  --color-text-primary: var(--label-primary);
+  --color-text-secondary: var(--label-secondary);
+  --color-accent: var(--accent);
+  --color-border-emphasized: var(--separator-strong);
+  --shadow-high: var(--glass-shadow);
+}
+
+/* ==========================================================================
+   Accessibility Overrides: Reduced Transparency, High Contrast, Reduced Motion
+   ========================================================================== */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .apple-glass-regular,
+  .apple-glass-clear,
+  .mp-compact-container,
+  .player-settings-modal {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--bg-surface) !important;
+    background-image: none !important;
+    border: 1.5px solid var(--separator-strong) !important;
+  }
+
+  .apple-glass-clear {
+    background: rgba(18, 18, 22, 0.92) !important;
+    color: #f5f5f7 !important;
+  }
+
+  .apple-scroll-fade-top,
+  .apple-scroll-fade-bottom {
+    opacity: 0.98;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme='dark'] {
+    --separator: rgba(255, 255, 255, 0.28);
+    --separator-strong: rgba(255, 255, 255, 0.52);
+    --label-secondary: #d1d1d6;
+    --label-tertiary: #aeaeb2;
+  }
+
+  [data-theme='light'] {
+    --separator: rgba(0, 0, 0, 0.22);
+    --separator-strong: rgba(0, 0, 0, 0.44);
+    --label-secondary: #3a3a3c;
+    --label-tertiary: #48484a;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1880,9 +1880,9 @@ export function MaterialiousPlayer({
               zIndex: 1200,
               display: 'flex',
               alignItems: 'center',
-              backgroundColor: 'var(--color-background-surface, #161822)',
-              border: '1px solid var(--color-border-emphasized, rgba(244, 244, 246, 0.24))',
-              boxShadow: 'var(--shadow-high, 0 24px 64px -16px rgba(0, 0, 0, 0.85))',
+              backgroundColor: 'var(--glass-regular-bg, rgba(28, 28, 32, 0.78))',
+              border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.16))',
+              boxShadow: 'var(--glass-shadow, 0 18px 42px -10px rgba(0, 0, 0, 0.72))',
               overflow: 'hidden',
               animation: 'mpSlideUpMini 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
             }
@@ -1891,7 +1891,7 @@ export function MaterialiousPlayer({
               width: '100%',
               height: '100%',
               backgroundColor: '#000000',
-              borderRadius: activeFullscreen ? '0' : '14px',
+              borderRadius: activeFullscreen ? '0' : 'inherit',
               overflow: 'hidden',
               cursor: showControls || !isPlaying || showSettings || isScrubbing ? 'default' : 'none',
               userSelect: 'none',
@@ -2027,6 +2027,23 @@ export function MaterialiousPlayer({
 
       {compact ? (
         <>
+          {!dataLoaded && thumbnail && (
+            <img
+              src={thumbnail}
+              alt=""
+              className="mp-compact-thumb"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: '128px',
+                height: '74px',
+                objectFit: 'cover',
+                pointerEvents: 'none',
+                zIndex: 2,
+              }}
+            />
+          )}
           <div
             onClick={() => onExpand?.(currentTime)}
             className="mp-compact-expand"
@@ -2034,12 +2051,12 @@ export function MaterialiousPlayer({
               position: 'absolute',
               left: 0,
               top: 0,
-              width: '132px',
-              height: '76px',
+              width: '128px',
+              height: '74px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'rgba(0, 0, 0, 0.35)',
+              backgroundColor: 'rgba(0, 0, 0, 0.24)',
               color: '#fff',
               cursor: 'pointer',
               zIndex: 4,
@@ -2114,14 +2131,14 @@ export function MaterialiousPlayer({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', paddingRight: '6px', gap: '1px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', paddingRight: '8px', gap: '4px', flexShrink: 0 }}>
             {onPrev && (
               <button
                 type="button"
                 onClick={onPrev}
                 style={{
-                  width: '28px',
-                  height: '28px',
+                  width: '34px',
+                  height: '34px',
                   borderRadius: '50%',
                   border: 'none',
                   background: 'transparent',
@@ -2131,37 +2148,39 @@ export function MaterialiousPlayer({
                   justifyContent: 'center',
                   cursor: 'pointer',
                 }}
+                aria-label="Phim trước"
                 title="Phim trước"
               >
-                <IoPlaySkipBack size={15} />
+                <IoPlaySkipBack size={16} />
               </button>
             )}
             <button
               type="button"
               onClick={togglePlay}
               style={{
-                width: '32px',
-                height: '32px',
+                width: '38px',
+                height: '38px',
                 borderRadius: '50%',
                 border: 'none',
-                background: 'rgba(255,255,255,0.08)',
+                background: 'var(--hover-overlay, rgba(255,255,255,0.12))',
                 color: 'var(--yt-text-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
               }}
+              aria-label={isPlaying ? 'Tạm dừng' : 'Phát tiếp'}
               title={isPlaying ? 'Tạm dừng' : 'Phát tiếp'}
             >
-              {isPlaying ? <IoPause size={17} /> : <IoPlay size={17} />}
+              {isPlaying ? <IoPause size={18} /> : <IoPlay size={18} />}
             </button>
             {onNext && (
               <button
                 type="button"
                 onClick={onNext}
                 style={{
-                  width: '28px',
-                  height: '28px',
+                  width: '34px',
+                  height: '34px',
                   borderRadius: '50%',
                   border: 'none',
                   background: 'transparent',
@@ -2171,17 +2190,18 @@ export function MaterialiousPlayer({
                   justifyContent: 'center',
                   cursor: 'pointer',
                 }}
+                aria-label="Phim tiếp theo"
                 title="Phim tiếp theo"
               >
-                <IoPlaySkipForward size={15} />
+                <IoPlaySkipForward size={16} />
               </button>
             )}
             <button
               type="button"
               onClick={onCloseMiniPlayer}
               style={{
-                width: '28px',
-                height: '28px',
+                width: '34px',
+                height: '34px',
                 borderRadius: '50%',
                 border: 'none',
                 background: 'transparent',
@@ -2191,9 +2211,10 @@ export function MaterialiousPlayer({
                 justifyContent: 'center',
                 cursor: 'pointer',
               }}
+              aria-label="Đóng trình phát thu nhỏ"
               title="Đóng trình phát thu nhỏ"
             >
-              <IoCloseOutline size={18} />
+              <IoCloseOutline size={19} />
             </button>
           </div>
         </>

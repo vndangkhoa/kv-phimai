@@ -28,14 +28,13 @@ export function Logo({
         lineHeight: 1,
       }}
     >
-      {/* Unified PhimAI Brand Mark — matches /icon.svg, PWA icon & SPK icon */}
       <svg
         width={size}
         height={size}
         viewBox="0 0 512 512"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        style={{ flexShrink: 0, display: 'block', borderRadius: Math.round(size * 0.22) }}
+        style={{ flexShrink: 0, display: 'block', borderRadius: Math.round(size * 0.24) }}
         aria-hidden="true"
       >
         <defs>
@@ -74,28 +73,27 @@ export function Logo({
               fontSize: Math.round(size * 0.68),
               fontWeight: 800,
               letterSpacing: '-0.03em',
-              fontFamily: 'var(--font-family-body, "Be Vietnam Pro", sans-serif)',
               display: 'inline-flex',
               alignItems: 'center',
             }}
           >
-            <span style={{ color: '#e50914' }}>Phim</span>
-            <span style={{ color: 'var(--color-text-primary, #f4f4f6)' }}>AI</span>
+            <span style={{ color: 'var(--signal-crimson)' }}>Phim</span>
+            <span style={{ color: 'var(--label-primary)' }}>AI</span>
           </span>
           {showQualityBadge && (
             <span
               className="phimai-tabular"
               style={{
-                fontFamily: 'var(--font-family-code, "JetBrains Mono", monospace)',
-                fontSize: '9.5px',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '11px',
                 fontWeight: 700,
-                color: 'var(--color-accent, #ffd875)',
-                backgroundColor: 'rgba(255, 216, 117, 0.12)',
-                border: '1px solid rgba(255, 216, 117, 0.28)',
-                borderRadius: '4px',
+                color: 'var(--accent)',
+                backgroundColor: 'var(--accent-muted)',
+                border: '1px solid var(--accent-border)',
+                borderRadius: '5px',
                 padding: '2px 5px',
                 lineHeight: 1,
-                letterSpacing: '0.04em',
+                letterSpacing: '0.03em',
               }}
             >
               4K
